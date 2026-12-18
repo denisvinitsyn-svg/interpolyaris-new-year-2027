@@ -43,6 +43,9 @@ var footprints: Array[Node3D] = []
 var last_step := Vector3.ZERO
 var foot_side := 1.0
 var walk_phase := 0.0
+var monitor_bars: Array[MeshInstance3D] = []
+var monitor_money: Label3D
+var boss_chair: Node3D
 func _ready():
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -73,7 +76,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.5"
+	version_label.text = "Техническая версия 0.6"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -162,6 +165,8 @@ func load_room(index: int):
 	shots.clear()
 	snowshots.clear()
 	bots.clear()
+	monitor_bars.clear()
+	monitor_money=null
 	door_leaves.clear()
 	footprints.clear()
 	stunned=0
@@ -213,8 +218,9 @@ func load_room(index: int):
 			bots.append(proxy(Vector3(6,0,-3),"Сотрудник [прокси]"))
 		bots.append(cleaner)
 	elif room==6:
-		boss=proxy(Vector3(0,0,-5),"БОСС.ИИгорь [прокси]")
-		box_mesh(Vector3(0,0.6,-3.7),Vector3(5,1.2,1.2),Color("65432e"),world)
+		build_boss_office()
+		player.position=Vector3(0,0,6)
+		target=player.position
 		speech.text="Ну что, добрались до меня? Последнее испытание начинается!"
 	else:
 		for i in range(6):
@@ -300,8 +306,8 @@ func _process(dt):
 				update_hud()
 		var pursuit := make_path(cleaner.position,player.position)
 		if not pursuit.is_empty() and stunned<=0:
-			cleaner.position=slide_step(cleaner.position,cleaner.position.move_toward(pursuit[0],1.7*dt)-cleaner.position)
-		if cleaner.position.distance_to(player.position)<0.85 and cooldown==0 and stunned<=0:
+			cleaner.position=slide_step(cleaner.position,cleaner.position.move_toward(pursuit[0],1.7*dt)-cleaner.position,cleaner)
+		if cleaner.position.distance_to(player.position)<1.02 and cooldown==0 and stunned<=0:
 			hp-=1
 			cooldown=5
 			cleaner.position=Vector3(9,0,6)
@@ -319,11 +325,14 @@ func _process(dt):
 			else: load_room(room+1)
 		elif room>0 and player.position.distance_to(door_entry)<0.45: load_room(room-1)
 	elif room==6:
-		boss.position.x=sin(elapsed*1.7)*1.7
+		boss.position.x=sin(elapsed*1.7)*0.85
+		boss.position.y=-0.12-0.18*maxf(0.0,sin(elapsed*2.1))
+		boss_chair.position.x=boss.position.x
+		update_monitors()
 		attack_clock+=dt
 		if attack_clock>2.5:
 			attack_clock=0
-			var m:=box_mesh(boss.position+Vector3(0,1,0),Vector3(0.12,0.12,0.7),Color.GOLD,world)
+			var m:=box_mesh(boss.position+Vector3(0,2.1,0),Vector3(0.12,0.12,0.7),Color.GOLD,world)
 			shots.append({"node":m,"dir":(player.position+Vector3(0,1,0)-m.position).normalized()})
 		for i in range(shots.size()-1,-1,-1):
 			var s: Dictionary=shots[i]
@@ -353,11 +362,11 @@ func clear_point(p: Vector3) -> bool:
 	for rect in obstacles:
 		if rect.has_point(Vector2(p.x,p.z)): return false
 	return true
-func slide_step(p: Vector3, delta: Vector3) -> Vector3:
+func slide_step(p: Vector3, delta: Vector3, mover: Node3D=null) -> Vector3:
 	var x := Vector3(clampf(p.x+delta.x,-10,10),0,p.z)
-	if clear_point(x): p=x
+	if clear_point(x) and clear_character(x,mover): p=x
 	var z := Vector3(p.x,0,clampf(p.z+delta.z,-7,7))
-	if clear_point(z): p=z
+	if clear_point(z) and clear_character(z,mover): p=z
 	return p
 func build_navigation():
 	var grid := AStarGrid2D.new()
@@ -456,7 +465,7 @@ func launch_snowball(origin: Vector3, ray: Vector3):
 	if room==6: candidates.append(boss)
 	else: candidates.assign(bots)
 	for bot in candidates:
-		var center := bot.position+Vector3(0,1.0,0)
+		var center := bot.position+Vector3(0,2.1 if room==6 else 1.0,0)
 		var d := ray.dot(center-origin)
 		var offset := origin+ray*d-center
 		if d>0 and offset.length()<nearest:
@@ -481,7 +490,7 @@ func update_snowballs(dt: float):
 			var center := boss.position+Vector3(0,1,0)
 			var near := Geometry3D.get_closest_point_to_segment(center,old,m.position)
 			var delta := near-center
-			if absf(delta.x)<0.7 and absf(delta.y)<1.0 and absf(delta.z)<0.65:
+			if absf(delta.x)<1.05 and absf(delta.y)<1.15 and absf(delta.z)<0.9:
 				var damage := 12 if delta.y>0.35 else (4 if absf(delta.x)>0.35 else 8)
 				boss_hp=maxi(0,boss_hp-damage*int(s.kind))
 				score+=damage*int(s.kind)*10
@@ -507,7 +516,8 @@ func update_snowballs(dt: float):
 						tween.tween_property(bot,"rotation:z",0.15,0.1)
 						tween.tween_property(bot,"rotation:z",0.0,0.2)
 					break
-		if not clear_point(m.position) and m.position.y<1.6: consumed=true
+		if room!=6 and not clear_point(m.position) and m.position.y<1.6: consumed=true
+		if room==6 and m.position.y<1.25 and m.position.z>-4.2 and m.position.z<0.7 and absf(m.position.x)<(4.0 if m.position.z<-2.4 else 0.8): consumed=true
 		if consumed:
 			m.queue_free()
 			snowshots.remove_at(i)
@@ -552,3 +562,80 @@ func leave_footprint(direction: Vector3):
 	if footprints.size()>80:
 		var old: Node3D=footprints.pop_front()
 		old.queue_free()
+
+func clear_character(p: Vector3, mover: Node3D) -> bool:
+	if room>=6: return true
+	for bot in bots:
+		if bot==mover: continue
+		if Vector2(p.x-bot.position.x,p.z-bot.position.z).length()<0.94: return false
+	if mover!=null and Vector2(p.x-player.position.x,p.z-player.position.z).length()<0.94: return false
+	return true
+
+func build_boss_office():
+	var wood := Color("75452e")
+	var dark := Color("503225")
+	# T-shaped desktop: continuous crossbar with a single central stem.
+	box_mesh(Vector3(0,1.18,-3.35),Vector3(8.0,0.24,1.8),wood,world)
+	box_mesh(Vector3(0,1.18,-0.85),Vector3(1.6,0.24,3.2),wood,world)
+	box_mesh(Vector3(-3.55,0.53,-3.35),Vector3(0.36,1.06,1.5),dark,world)
+	box_mesh(Vector3(3.55,0.53,-3.35),Vector3(0.36,1.06,1.5),dark,world)
+	box_mesh(Vector3(0,0.53,0.48),Vector3(1.25,1.06,0.25),dark,world)
+	obstacles.append(Rect2(Vector2(-4.0,-4.25),Vector2(8.0,1.8)).grow(0.48))
+	obstacles.append(Rect2(Vector2(-0.8,-2.45),Vector2(1.6,3.2)).grow(0.48))
+	# Player cannot enter the protected zone behind the crossbar.
+	obstacles.append(Rect2(Vector2(-11,-9),Vector2(22,6.65)))
+	for x in [-8.0,8.0]:
+		box_mesh(Vector3(x,1.65,-5.7),Vector3(2.6,3.3,1.5),dark,world)
+		for y in [0.65,1.5,2.35]:
+			box_mesh(Vector3(x,y,-4.9),Vector3(2.35,0.75,0.12),wood,world)
+			box_mesh(Vector3(x,y,-4.8),Vector3(0.28,0.05,0.06),Color("d4b68c"),world)
+		obstacles.append(Rect2(Vector2(x-1.3,-6.45),Vector2(2.6,1.5)).grow(0.48))
+	boss_chair=Node3D.new()
+	world.add_child(boss_chair)
+	boss_chair.position=Vector3(0,0,-5.6)
+	box_mesh(Vector3(0,1.2,-0.5),Vector3(1.9,2.4,0.4),Color("8e2632"),boss_chair)
+	box_mesh(Vector3(0,0.8,0),Vector3(1.9,0.35,1.4),Color("a82e3c"),boss_chair)
+	for x in [-0.95,0.95]:
+		box_mesh(Vector3(x,1.05,0),Vector3(0.23,0.35,1.2),Color("77212b"),boss_chair)
+	boss=proxy(Vector3(0,0,-5.25),"БОСС.ИИгорь [прокси]")
+	boss.scale=Vector3(1.65,1.55,1.65)
+	for child in boss.get_children():
+		if child is MeshInstance3D: child.position.y-=0.18
+	build_monitor(-3.45,"ПРОИЗВОДСТВО / АНАЛИТИКА",false)
+	build_monitor(3.45,"ФИНАНСЫ / ДЕНЬГИ",true)
+func screen_text(value: String,p: Vector3,size: int) -> Label3D:
+	var label := Label3D.new()
+	label.text=value
+	label.font_size=size
+	label.pixel_size=0.008
+	label.modulate=Color("c9f0e2")
+	label.outline_size=0
+	world.add_child(label)
+	label.position=p
+	return label
+func build_monitor(x: float, title: String, finance: bool):
+	box_mesh(Vector3(x,4.35,-7.65),Vector3(6.6,3.4,0.24),Color("111820"),world)
+	var panel := box_mesh(Vector3(x,4.35,-7.49),Vector3(6.35,3.15,0.06),Color("183444"),world)
+	var mat := panel.material_override as StandardMaterial3D
+	mat.emission_enabled=true
+	mat.emission=Color("112c3b")
+	screen_text(title,Vector3(x,5.55,-7.39),38)
+	for i in range(5):
+		box_mesh(Vector3(x,3.15+float(i)*0.42,-7.37),Vector3(5.8,0.018,0.025),Color("476575"),world)
+	for i in range(9):
+		var height := 0.45+float(i%4)*0.32
+		var bar:=box_mesh(Vector3(x-2.5+float(i)*0.58,3.03+height*0.5,-7.31),Vector3(0.34,height,0.05),Color("7bd5a5") if finance else Color("57aee4"),world)
+		monitor_bars.append(bar)
+	if finance:
+		monitor_money=screen_text("РАСЧЁТ  •  0 ₽",Vector3(x,5.05,-7.32),30)
+	else:
+		screen_text("ПЛАН  /  ФАКТ",Vector3(x,5.05,-7.32),30)
+func update_monitors():
+	for i in range(monitor_bars.size()):
+		var h := 0.6+0.38*sin(elapsed*1.6+float(i)*0.7)+float(i%3)*0.18
+		var bar := monitor_bars[i]
+		var mesh := bar.mesh as BoxMesh
+		mesh.size.y=h
+		bar.position.y=3.03+h*0.5
+	if is_instance_valid(monitor_money):
+		monitor_money.text="РАСЧЁТ  •  %d ₽" % (int(elapsed*1730.0)%100000)
