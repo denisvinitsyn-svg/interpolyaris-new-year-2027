@@ -31,6 +31,13 @@ var attack_clock := 0.0
 var obstacles: Array[Rect2] = []
 var waypoints: Array[Vector3] = []
 var version_label: Label
+var snowshots: Array[Dictionary] = []
+var bots: Array[Node3D] = []
+var stunned := 0.0
+var throw_delay := 0.0
+var nav_grid: AStarGrid2D
+var door_entry := Vector3.ZERO
+var door_exit := Vector3.ZERO
 func _ready():
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -61,7 +68,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.3"
+	version_label.text = "Техническая версия 0.4"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -139,6 +146,7 @@ func proxy(pos: Vector3, label: String) -> Node3D:
 	sign3d(label,Vector3(0,2.25,0),n)
 	return n
 func load_room(index: int):
+	var previous := room
 	room = index
 	if is_instance_valid(world):
 		remove_child(world)
@@ -147,10 +155,18 @@ func load_room(index: int):
 	add_child(world)
 	balls.clear()
 	shots.clear()
+	snowshots.clear()
+	bots.clear()
+	stunned=0
 	obstacles.clear()
 	waypoints.clear()
 	box_mesh(Vector3(0,-0.15,0),Vector3(22,0.3,16),Color("777e89"),world)
-	box_mesh(Vector3(0,2,-8),Vector3(22,4,0.3),Color("444c59"),world)
+	if room==0 or room>=6:
+		box_mesh(Vector3(0,2,-8),Vector3(22,4,0.3),Color("444c59"),world)
+	else:
+		box_mesh(Vector3(0,2,-8),Vector3(15,4,0.3),Color("444c59"),world)
+		box_mesh(Vector3(-10.5,2,-8),Vector3(1,4,0.3),Color("444c59"),world)
+		box_mesh(Vector3(10.5,2,-8),Vector3(1,4,0.3),Color("444c59"),world)
 	sign3d(ROOMS[room],Vector3(0,3.5,-7.7),world)
 	player = proxy(Vector3(-8,0,5),"Интерполярик [прокси]")
 	target = player.position
@@ -175,8 +191,20 @@ func load_room(index: int):
 			var color := Color.WHITE if kind==1 else (Color("79cfff") if kind==3 else Color.GOLD)
 			var m := sphere(p,0.35,color,world)
 			balls.append({"id":id,"kind":kind,"node":m})
-		sign3d("Далее →",Vector3(9,1.2,-5),world)
-		if room>0: sign3d("← Назад",Vector3(-9,1.2,-5),world)
+		if room==0:
+			door_exit=Vector3(0,0,-6.8)
+			sign3d(ROOMS[1],Vector3(0,3.0,-6.9),world)
+		else:
+			door_exit=Vector3(8.7,0,-6.8)
+			door_entry=Vector3(-8.7,0,-6.8)
+			make_door(door_exit,ROOMS[room+1])
+			make_door(door_entry,ROOMS[room-1])
+			player.position=Vector3(-8.7,0,-4.8) if previous<room else Vector3(8.7,0,-4.8)
+			target=player.position
+		if room>=2:
+			bots.append(proxy(Vector3(-5,0,3),"Сотрудник [прокси]"))
+			bots.append(proxy(Vector3(6,0,-3),"Сотрудник [прокси]"))
+		bots.append(cleaner)
 	elif room==6:
 		boss=proxy(Vector3(0,0,-5),"БОСС.ИИгорь [прокси]")
 		box_mesh(Vector3(0,0.6,-3.7),Vector3(5,1.2,1.2),Color("65432e"),world)
@@ -201,10 +229,11 @@ func load_room(index: int):
 				lm.emission_enabled=true
 				lm.emission=lm.albedo_color
 		speech.text="С Новым годом, ИнтерПолярис!"
+	build_navigation()
 	update_hud()
 func update_hud():
 	hud.text="Игрок: %s | %s | Снежки: %d / 50 | Запас: %d | Жизни: %d | Очки: %d\nБОСС.ИИгорь: %d%% | Точные попадания: %d" % [player_name,ROOMS[room],collected.size(),ammo.size(),hp,score,boss_hp,hits]
-	route.text="Локация %d / 8: %s" % [room+1,ROOMS[room]]
+	route.text="Локация %d / 8: %s | ЛКМ — идти, ПКМ — снежок" % [room+1,ROOMS[room]]
 func _unhandled_input(event):
 	if not started or finished: return
 	if event is InputEventMouseButton and event.pressed:
@@ -214,24 +243,24 @@ func _unhandled_input(event):
 			var p = Plane(Vector3.UP,0).intersects_ray(origin,direction)
 			if p!=null:
 				target=Vector3(clampf(p.x,-10,10),0,clampf(p.z,-7,7))
+				if room<6:
+					if camera.unproject_position(door_exit+Vector3(0,1.4,0)).distance_to(event.position)<45: target=door_exit
+					elif room>0 and camera.unproject_position(door_entry+Vector3(0,1.4,0)).distance_to(event.position)<45: target=door_entry
 				waypoints=make_path(player.position,target)
-		elif event.button_index==MOUSE_BUTTON_RIGHT and room==6 and not ammo.is_empty():
-			var power: int = ammo.pop_front()
-			var center := boss.position+Vector3(0,1,0)
-			var distance := direction.dot(center-origin)
-			var delta := origin+direction*distance-center
-			if distance>0 and absf(delta.x)<0.65 and absf(delta.y)<1.0:
-				var damage := 12 if delta.y>0.35 else (4 if absf(delta.x)>0.35 else 8)
-				boss_hp=maxi(0,boss_hp-damage*power)
-				score+=damage*power*10
-				hits+=1
-			if boss_hp==0: finish_game(true)
-			elif ammo.is_empty(): finish_game(false)
-			update_hud()
+		elif event.button_index==MOUSE_BUTTON_RIGHT:
+			if ammo.is_empty():
+				speech.text="Нет снежков — соберите их."
+				return
+			if throw_delay>0: return
+			throw_delay=0.25
+			launch_snowball(origin,direction)
+
 func _process(dt):
 	if not started or finished: return
 	elapsed+=dt
 	clock+=dt
+	throw_delay=maxf(0,throw_delay-dt)
+	stunned=maxf(0,stunned-dt)
 	cooldown=maxf(0,cooldown-dt)
 	var direction := Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	if direction.length()>0:
@@ -247,6 +276,8 @@ func _process(dt):
 	var camera_focus := Vector3(player.position.x*0.35,0,player.position.z*0.25)
 	camera.position=camera.position.lerp(camera_focus+Vector3(0,12,15),minf(dt*4,1.0))
 	camera.look_at(camera_focus)
+	update_snowballs(dt)
+	if finished: return
 	if room<6:
 		for i in range(balls.size()-1,-1,-1):
 			var b: Dictionary=balls[i]
@@ -258,9 +289,9 @@ func _process(dt):
 				balls.remove_at(i)
 				update_hud()
 		var pursuit := make_path(cleaner.position,player.position)
-		if not pursuit.is_empty():
+		if not pursuit.is_empty() and stunned<=0:
 			cleaner.position=slide_step(cleaner.position,cleaner.position.move_toward(pursuit[0],1.7*dt)-cleaner.position)
-		if cleaner.position.distance_to(player.position)<0.85 and cooldown==0:
+		if cleaner.position.distance_to(player.position)<0.85 and cooldown==0 and stunned<=0:
 			hp-=1
 			cooldown=5
 			cleaner.position=Vector3(9,0,6)
@@ -272,11 +303,11 @@ func _process(dt):
 		if clock>8:
 			speech.text="БОСС.ИИгорь: "+LINES[randi()%LINES.size()]
 			clock=0
-		if player.position.distance_to(Vector3(9,0,-5))<0.8:
+		if player.position.distance_to(door_exit)<0.85:
 			if room==5 and ammo.is_empty():
 				speech.text="Сначала соберите снежки!"
 			else: load_room(room+1)
-		elif room>0 and player.position.distance_to(Vector3(-9,0,-5))<0.8: load_room(room-1)
+		elif room>0 and player.position.distance_to(door_entry)<0.85: load_room(room-1)
 	elif room==6:
 		boss.position.x=sin(elapsed*1.7)*1.7
 		attack_clock+=dt
@@ -318,9 +349,7 @@ func slide_step(p: Vector3, delta: Vector3) -> Vector3:
 	var z := Vector3(p.x,0,clampf(p.z+delta.z,-7,7))
 	if clear_point(z): p=z
 	return p
-func make_path(start: Vector3, dest: Vector3) -> Array[Vector3]:
-	var result: Array[Vector3] = []
-	if not clear_point(dest): return result
+func build_navigation():
 	var grid := AStarGrid2D.new()
 	grid.region=Rect2i(-20,-14,41,29)
 	grid.cell_size=Vector2(0.5,0.5)
@@ -330,11 +359,18 @@ func make_path(start: Vector3, dest: Vector3) -> Array[Vector3]:
 		for x in range(-20,21):
 			for y in range(-14,15):
 				if rect.has_point(Vector2(x,y)*0.5): grid.set_point_solid(Vector2i(x,y))
+	nav_grid=grid
+func make_path(start: Vector3, dest: Vector3) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	if not clear_point(dest) or nav_grid==null: return result
+	var grid := nav_grid
 	var a := Vector2i(roundi(start.x*2),roundi(start.z*2))
 	var b := Vector2i(roundi(dest.x*2),roundi(dest.z*2))
-	grid.set_point_solid(a,false)
 	if grid.is_point_solid(b): return result
+	var was_solid := grid.is_point_solid(a)
+	grid.set_point_solid(a,false)
 	var points := grid.get_point_path(a,b)
+	grid.set_point_solid(a,was_solid)
 	for i in range(1,points.size()):
 		result.append(Vector3(points[i].x,0,points[i].y))
 	if not points.is_empty(): result.append(dest)
@@ -396,3 +432,77 @@ func build_entrance():
 		var x := -9.5+float(i)*1.45
 		sphere(Vector3(x,3.75,-7.05),0.10,Color("ffd38b") if i%2==0 else Color("c73945"),world)
 	sign3d("НПП ИнтерПолярис",Vector3(0,4.1,-7.35),world)
+
+func make_door(p: Vector3, title: String):
+	var frame := Color("a92130")
+	for x in [-1.12,1.12]:
+		box_mesh(p+Vector3(x,1.35,-0.65),Vector3(0.18,2.7,0.32),frame,world)
+	box_mesh(p+Vector3(0,2.7,-0.65),Vector3(2.42,0.2,0.32),frame,world)
+	box_mesh(p+Vector3(0,1.25,-0.8),Vector3(2.0,2.5,0.12),Color("202b39"),world)
+	box_mesh(p+Vector3(0,0.035,0),Vector3(2.0,0.06,1.3),Color("73513c"),world)
+	sign3d(title,p+Vector3(0,3.1,-0.5),world)
+func launch_snowball(origin: Vector3, ray: Vector3):
+	var kind: int=ammo.pop_front()
+	var aim = Plane(Vector3.UP,0.8).intersects_ray(origin,ray)
+	var nearest := 1.1
+	var candidates: Array[Node3D]=[]
+	if room==6: candidates.append(boss)
+	else: candidates.assign(bots)
+	for bot in candidates:
+		var center := bot.position+Vector3(0,1.0,0)
+		var d := ray.dot(center-origin)
+		var offset := origin+ray*d-center
+		if d>0 and offset.length()<nearest:
+			nearest=offset.length()
+			aim=origin+ray*d
+	if aim==null: aim=player.position+Vector3(0,0.8,-10)
+	var start := player.position+Vector3(0,1.0,0)
+	var dir: Vector3=(aim-start).normalized()
+	var color := Color.WHITE if kind==1 else (Color("79cfff") if kind==3 else Color.GOLD)
+	var m:=sphere(start+dir*0.55,0.22,color,world)
+	snowshots.append({"node":m,"dir":dir,"kind":kind,"ttl":2.0})
+	update_hud()
+func update_snowballs(dt: float):
+	for i in range(snowshots.size()-1,-1,-1):
+		var s: Dictionary=snowshots[i]
+		var m: Node3D=s.node
+		var old := m.position
+		m.position+=Vector3(s.dir)*16*dt
+		s.ttl-=dt
+		var consumed := s.ttl<=0
+		if room==6:
+			var center := boss.position+Vector3(0,1,0)
+			var near := Geometry3D.get_closest_point_to_segment(center,old,m.position)
+			var delta := near-center
+			if absf(delta.x)<0.7 and absf(delta.y)<1.0 and absf(delta.z)<0.65:
+				var damage := 12 if delta.y>0.35 else (4 if absf(delta.x)>0.35 else 8)
+				boss_hp=maxi(0,boss_hp-damage*int(s.kind))
+				score+=damage*int(s.kind)*10
+				hits+=1
+				consumed=true
+				speech.text="Попадание!"
+				if boss_hp==0:
+					finish_game(true)
+					return
+		elif room<6:
+			for bot in bots:
+				var center := bot.position+Vector3(0,1,0)
+				var near := Geometry3D.get_closest_point_to_segment(center,old,m.position)
+				if near.distance_to(center)<0.95:
+					consumed=true
+					score+=10*int(s.kind)
+					if bot==cleaner:
+						stunned=3
+						speech.text="Уборщица: Ах ты, снежками ещё бросаешься!"
+					else:
+						speech.text="Попадание в сотрудника!"
+						var tween := create_tween()
+						tween.tween_property(bot,"rotation:z",0.15,0.1)
+						tween.tween_property(bot,"rotation:z",0.0,0.2)
+					break
+		if not clear_point(m.position) and m.position.y<1.6: consumed=true
+		if consumed:
+			m.queue_free()
+			snowshots.remove_at(i)
+			update_hud()
+	if room==6 and ammo.is_empty() and snowshots.is_empty() and boss_hp>0: finish_game(false)
