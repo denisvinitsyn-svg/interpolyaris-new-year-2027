@@ -1,0 +1,268 @@
+extends Node3D
+const ROOMS = ["Главный вход НПП", "Лестница А", "ЦМО", "ЦС — Цех сборки", "Технологи", "Бухгалтерия", "Кабинет БОСС.ИИгорь", "Главная ёлка"]
+const COUNTS = [8,6,10,10,8,8]
+const LINES = ["Кто согласовал новогодние каникулы?", "Мандарины в производственный план не входят!", "Первого января в восемь утра — совещание!", "Хорошее настроение? Не согласовано!", "Так-так... Кто-то решил обойти систему?"]
+var room := 0
+var player_name := ""
+var started := false
+var finished := false
+var player: Node3D
+var cleaner: Node3D
+var boss: Node3D
+var camera: Camera3D
+var world: Node3D
+var hud: Label
+var speech: Label
+var route: Label
+var menu: VBoxContainer
+var target := Vector3.ZERO
+var balls: Array[Dictionary] = []
+var collected: Dictionary = {}
+var ammo: Array[int] = []
+var shots: Array[Dictionary] = []
+var score := 0
+var hits := 0
+var hp := 3
+var boss_hp := 100
+var elapsed := 0.0
+var clock := 0.0
+var cooldown := 0.0
+var attack_clock := 0.0
+func _ready():
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color("253650")
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color("c8d9ff")
+	env.environment.ambient_light_energy = 0.8
+	add_child(env)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-55,-35,0)
+	light.shadow_enabled = true
+	add_child(light)
+	camera = Camera3D.new()
+	add_child(camera)
+	camera.position = Vector3(0,17,19)
+	camera.look_at(Vector3.ZERO)
+	camera.current = true
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+	hud = Label.new()
+	hud.position = Vector2(20,15)
+	hud.add_theme_font_size_override("font_size",23)
+	canvas.add_child(hud)
+	speech = Label.new()
+	speech.position = Vector2(20,85)
+	canvas.add_child(speech)
+	route = Label.new()
+	route.position = Vector2(20,655)
+	canvas.add_child(route)
+	menu = VBoxContainer.new()
+	menu.position = Vector2(440,220)
+	menu.custom_minimum_size = Vector2(400,0)
+	canvas.add_child(menu)
+	var title := Label.new()
+	title.text = "СПАСЁМ НОВЫЙ ГОД!"
+	title.add_theme_font_size_override("font_size",30)
+	menu.add_child(title)
+	var note := Label.new()
+	note.text = "Технический тест • графика не утверждена"
+	menu.add_child(note)
+	var field := LineEdit.new()
+	field.placeholder_text = "Имя и фамилия"
+	menu.add_child(field)
+	var button := Button.new()
+	button.text = "Начать"
+	menu.add_child(button)
+	button.pressed.connect(func():
+		if field.text.strip_edges().is_empty(): return
+		player_name = field.text.strip_edges()
+		started = true
+		menu.hide()
+		load_room(0)
+		speech.text = "Внимание, сотрудники ИнтерПоляриса! Новый год отменяется!"
+	)
+func box_mesh(pos: Vector3, size: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	m.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	m.material_override = mat
+	parent.add_child(m)
+	m.position = pos
+	return m
+func sphere(pos: Vector3, radius: float, color: Color, parent: Node3D) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius*2
+	m.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	m.material_override = mat
+	parent.add_child(m)
+	m.position = pos
+	return m
+func sign3d(value: String, pos: Vector3, parent: Node3D):
+	var l := Label3D.new()
+	l.text = value
+	l.font_size = 60
+	l.pixel_size = 0.012
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	parent.add_child(l)
+	l.position = pos
+func proxy(pos: Vector3, label: String) -> Node3D:
+	var n := Node3D.new()
+	world.add_child(n)
+	n.position = pos
+	box_mesh(Vector3(0,0.65,0),Vector3(0.75,1.3,0.75),Color("929aa5"),n)
+	sphere(Vector3(0,1.55,0),0.38,Color("b4bbc4"),n)
+	sign3d(label,Vector3(0,2.25,0),n)
+	return n
+func load_room(index: int):
+	room = index
+	if is_instance_valid(world):
+		remove_child(world)
+		world.queue_free()
+	world = Node3D.new()
+	add_child(world)
+	balls.clear()
+	shots.clear()
+	box_mesh(Vector3(0,-0.15,0),Vector3(22,0.3,16),Color("777e89"),world)
+	box_mesh(Vector3(0,2,-8),Vector3(22,4,0.3),Color("444c59"),world)
+	sign3d(ROOMS[room],Vector3(0,3.5,-7.7),world)
+	player = proxy(Vector3(-8,0,5),"Интерполярик [прокси]")
+	target = player.position
+	if room < 6:
+		cleaner = proxy(Vector3(9,0,6),"Уборщица [прокси]")
+		sign3d("БОСС.ИИгорь",Vector3(0,2.2,-7.2),world)
+		for i in range(COUNTS[room]):
+			var id := str(room)+":"+str(i)
+			if collected.has(id): continue
+			var kind := 1
+			if i==0 and room in [2,5]: kind=5
+			elif i==1: kind=3
+			var p := Vector3(-8+float(i%5)*4,0.45,-2+floorf(float(i)/5.0)*3)
+			var color := Color.WHITE if kind==1 else (Color("79cfff") if kind==3 else Color.GOLD)
+			var m := sphere(p,0.35,color,world)
+			balls.append({"id":id,"kind":kind,"node":m})
+		sign3d("Далее →",Vector3(9,1.2,-5),world)
+		if room>0: sign3d("← Назад",Vector3(-9,1.2,-5),world)
+	elif room==6:
+		boss=proxy(Vector3(0,0,-5),"БОСС.ИИгорь [прокси]")
+		box_mesh(Vector3(0,0.6,-3.7),Vector3(5,1.2,1.2),Color("65432e"),world)
+		speech.text="Ну что, добрались до меня? Последнее испытание начинается!"
+	else:
+		for i in range(6):
+			var mesh := MeshInstance3D.new()
+			var cone := CylinderMesh.new()
+			cone.top_radius=0
+			cone.bottom_radius=3.0-i*0.4
+			cone.height=2
+			mesh.mesh=cone
+			world.add_child(mesh)
+			mesh.position=Vector3(0,1+i*0.8,-3)
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color=Color("215039")
+			mesh.material_override=mat
+			for j in range(10):
+				var a := j*TAU/10.0
+				var lamp := sphere(Vector3(cos(a)*(2.6-i*0.4),0.6+i*0.8,-3+sin(a)*(2.6-i*0.4)),0.12,Color.from_hsv(j/10.0,0.9,1),world)
+				var lm := lamp.material_override as StandardMaterial3D
+				lm.emission_enabled=true
+				lm.emission=lm.albedo_color
+		speech.text="С Новым годом, ИнтерПолярис!"
+	update_hud()
+func update_hud():
+	hud.text="Игрок: %s | %s | Снежки: %d / 50 | Запас: %d | Жизни: %d | Очки: %d\nБОСС.ИИгорь: %d%% | Точные попадания: %d" % [player_name,ROOMS[room],collected.size(),ammo.size(),hp,score,boss_hp,hits]
+	route.text="Локация %d / 8: %s" % [room+1,ROOMS[room]]
+func _unhandled_input(event):
+	if not started or finished: return
+	if event is InputEventMouseButton and event.pressed:
+		var origin := camera.project_ray_origin(event.position)
+		var direction := camera.project_ray_normal(event.position)
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			var p = Plane(Vector3.UP,0).intersects_ray(origin,direction)
+			if p!=null: target=Vector3(clampf(p.x,-10,10),0,clampf(p.z,-7,7))
+		elif event.button_index==MOUSE_BUTTON_RIGHT and room==6 and not ammo.is_empty():
+			var power: int = ammo.pop_front()
+			var center := boss.position+Vector3(0,1,0)
+			var distance := direction.dot(center-origin)
+			var delta := origin+direction*distance-center
+			if distance>0 and absf(delta.x)<0.65 and absf(delta.y)<1.0:
+				var damage := 12 if delta.y>0.35 else (4 if absf(delta.x)>0.35 else 8)
+				boss_hp=maxi(0,boss_hp-damage*power)
+				score+=damage*power*10
+				hits+=1
+			if boss_hp==0: finish_game(true)
+			elif ammo.is_empty(): finish_game(false)
+			update_hud()
+func _process(dt):
+	if not started or finished: return
+	elapsed+=dt
+	clock+=dt
+	cooldown=maxf(0,cooldown-dt)
+	var direction := Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
+	if direction.length()>0:
+		player.position+=direction.normalized()*5*dt
+		target=player.position
+	else: player.position=player.position.move_toward(target,5*dt)
+	player.position.x=clampf(player.position.x,-10,10)
+	player.position.z=clampf(player.position.z,-7,7)
+	if room<6:
+		for i in range(balls.size()-1,-1,-1):
+			var b: Dictionary=balls[i]
+			if player.position.distance_to(Vector3(b.node.position.x,0,b.node.position.z))<0.8:
+				collected[b.id]=true
+				ammo.append(b.kind)
+				score+=b.kind*20
+				b.node.queue_free()
+				balls.remove_at(i)
+				update_hud()
+		cleaner.position=cleaner.position.move_toward(player.position,1.7*dt)
+		if cleaner.position.distance_to(player.position)<0.85 and cooldown==0:
+			hp-=1
+			cooldown=5
+			cleaner.position=Vector3(9,0,6)
+			speech.text="Уборщица: Кто здесь наследил?!"
+			update_hud()
+			if hp<=0:
+				finish_game(false)
+				return
+		if clock>8:
+			speech.text="БОСС.ИИгорь: "+LINES[randi()%LINES.size()]
+			clock=0
+		if player.position.distance_to(Vector3(9,0,-5))<0.8:
+			if room==5 and ammo.is_empty():
+				speech.text="Сначала соберите снежки!"
+			else: load_room(room+1)
+		elif room>0 and player.position.distance_to(Vector3(-9,0,-5))<0.8: load_room(room-1)
+	elif room==6:
+		boss.position.x=sin(elapsed*1.7)*1.7
+		attack_clock+=dt
+		if attack_clock>2.5:
+			attack_clock=0
+			var m:=box_mesh(boss.position+Vector3(0,1,0),Vector3(0.12,0.12,0.7),Color.GOLD,world)
+			shots.append({"node":m,"dir":(player.position+Vector3(0,1,0)-m.position).normalized()})
+		for i in range(shots.size()-1,-1,-1):
+			var s: Dictionary=shots[i]
+			s.node.position+=s.dir*7*dt
+			if s.node.position.distance_to(player.position+Vector3(0,1,0))<0.6 and cooldown==0:
+				hp-=1
+				cooldown=2
+				s.node.queue_free()
+				shots.remove_at(i)
+				update_hud()
+				if hp<=0:
+					finish_game(false)
+					return
+			elif s.node.position.length()>25:
+				s.node.queue_free()
+				shots.remove_at(i)
+func finish_game(won: bool):
+	if won: load_room(7)
+	else: speech.text="Испытание не пройдено. Обновите страницу для новой попытки."
+	finished=true
