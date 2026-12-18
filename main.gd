@@ -28,6 +28,9 @@ var elapsed := 0.0
 var clock := 0.0
 var cooldown := 0.0
 var attack_clock := 0.0
+var obstacles: Array[Rect2] = []
+var waypoints: Array[Vector3] = []
+var version_label: Label
 func _ready():
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -43,11 +46,24 @@ func _ready():
 	add_child(light)
 	camera = Camera3D.new()
 	add_child(camera)
-	camera.position = Vector3(0,17,19)
+	camera.position = Vector3(0,12,15)
+	camera.fov = 52.0
 	camera.look_at(Vector3.ZERO)
 	camera.current = true
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
+	var fullscreen := Button.new()
+	fullscreen.text = "На весь экран"
+	fullscreen.position = Vector2(1060,12)
+	canvas.add_child(fullscreen)
+	fullscreen.pressed.connect(func():
+		var mode := DisplayServer.window_get_mode()
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	)
+	version_label = Label.new()
+	version_label.text = "Техническая версия 0.2"
+	version_label.position = Vector2(1040,680)
+	canvas.add_child(version_label)
 	hud = Label.new()
 	hud.position = Vector2(20,15)
 	hud.add_theme_font_size_override("font_size",23)
@@ -131,12 +147,22 @@ func load_room(index: int):
 	add_child(world)
 	balls.clear()
 	shots.clear()
+	obstacles.clear()
+	waypoints.clear()
 	box_mesh(Vector3(0,-0.15,0),Vector3(22,0.3,16),Color("777e89"),world)
 	box_mesh(Vector3(0,2,-8),Vector3(22,4,0.3),Color("444c59"),world)
 	sign3d(ROOMS[room],Vector3(0,3.5,-7.7),world)
 	player = proxy(Vector3(-8,0,5),"Интерполярик [прокси]")
 	target = player.position
 	if room < 6:
+		if room == 0:
+			add_obstacle(Vector3(-5,0,-0.5),Vector3(1.6,1.3,1.5),"Кашпо [макет]")
+			add_obstacle(Vector3(4,0,3.8),Vector3(2.5,1.1,1.2),"Скамья [макет]")
+			add_obstacle(Vector3(2,0,-4),Vector3(2,1.4,1.4),"Стойка [макет]")
+			box_mesh(Vector3(0,1.5,-7.75),Vector3(3.2,3,0.2),Color("8e2027"),world)
+		else:
+			add_obstacle(Vector3(-2,0,-4),Vector3(2,1.4,1.4),"Препятствие [макет]")
+			add_obstacle(Vector3(4,0,3.8),Vector3(2.5,1.1,1.2),"Препятствие [макет]")
 		cleaner = proxy(Vector3(9,0,6),"Уборщица [прокси]")
 		sign3d("БОСС.ИИгорь",Vector3(0,2.2,-7.2),world)
 		for i in range(COUNTS[room]):
@@ -186,7 +212,9 @@ func _unhandled_input(event):
 		var direction := camera.project_ray_normal(event.position)
 		if event.button_index==MOUSE_BUTTON_LEFT:
 			var p = Plane(Vector3.UP,0).intersects_ray(origin,direction)
-			if p!=null: target=Vector3(clampf(p.x,-10,10),0,clampf(p.z,-7,7))
+			if p!=null:
+				target=Vector3(clampf(p.x,-10,10),0,clampf(p.z,-7,7))
+				waypoints=make_path(player.position,target)
 		elif event.button_index==MOUSE_BUTTON_RIGHT and room==6 and not ammo.is_empty():
 			var power: int = ammo.pop_front()
 			var center := boss.position+Vector3(0,1,0)
@@ -207,11 +235,18 @@ func _process(dt):
 	cooldown=maxf(0,cooldown-dt)
 	var direction := Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	if direction.length()>0:
-		player.position+=direction.normalized()*5*dt
+		waypoints.clear()
+		player.position=slide_step(player.position,direction.normalized()*5*dt)
 		target=player.position
-	else: player.position=player.position.move_toward(target,5*dt)
+	elif not waypoints.is_empty():
+		var next: Vector3 = waypoints[0]
+		player.position=slide_step(player.position,player.position.move_toward(next,5*dt)-player.position)
+		if player.position.distance_to(next)<0.12: waypoints.pop_front()
 	player.position.x=clampf(player.position.x,-10,10)
 	player.position.z=clampf(player.position.z,-7,7)
+	var camera_focus := Vector3(player.position.x*0.35,0,player.position.z*0.25)
+	camera.position=camera.position.lerp(camera_focus+Vector3(0,12,15),minf(dt*4,1.0))
+	camera.look_at(camera_focus)
 	if room<6:
 		for i in range(balls.size()-1,-1,-1):
 			var b: Dictionary=balls[i]
@@ -222,7 +257,9 @@ func _process(dt):
 				b.node.queue_free()
 				balls.remove_at(i)
 				update_hud()
-		cleaner.position=cleaner.position.move_toward(player.position,1.7*dt)
+		var pursuit := make_path(cleaner.position,player.position)
+		if not pursuit.is_empty():
+			cleaner.position=slide_step(cleaner.position,cleaner.position.move_toward(pursuit[0],1.7*dt)-cleaner.position)
 		if cleaner.position.distance_to(player.position)<0.85 and cooldown==0:
 			hp-=1
 			cooldown=5
@@ -266,3 +303,39 @@ func finish_game(won: bool):
 	if won: load_room(7)
 	else: speech.text="Испытание не пройдено. Обновите страницу для новой попытки."
 	finished=true
+
+func add_obstacle(pos: Vector3, size: Vector3, title: String):
+	box_mesh(pos+Vector3(0,size.y/2,0),size,Color("586775"),world)
+	obstacles.append(Rect2(Vector2(pos.x-size.x/2,pos.z-size.z/2),Vector2(size.x,size.z)).grow(0.48))
+	sign3d(title,pos+Vector3(0,size.y+0.35,0),world)
+func clear_point(p: Vector3) -> bool:
+	for rect in obstacles:
+		if rect.has_point(Vector2(p.x,p.z)): return false
+	return true
+func slide_step(p: Vector3, delta: Vector3) -> Vector3:
+	var x := Vector3(clampf(p.x+delta.x,-10,10),0,p.z)
+	if clear_point(x): p=x
+	var z := Vector3(p.x,0,clampf(p.z+delta.z,-7,7))
+	if clear_point(z): p=z
+	return p
+func make_path(start: Vector3, dest: Vector3) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	if not clear_point(dest): return result
+	var grid := AStarGrid2D.new()
+	grid.region=Rect2i(-20,-14,41,29)
+	grid.cell_size=Vector2(0.5,0.5)
+	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for rect in obstacles:
+		for x in range(-20,21):
+			for y in range(-14,15):
+				if rect.has_point(Vector2(x,y)*0.5): grid.set_point_solid(Vector2i(x,y))
+	var a := Vector2i(roundi(start.x*2),roundi(start.z*2))
+	var b := Vector2i(roundi(dest.x*2),roundi(dest.z*2))
+	grid.set_point_solid(a,false)
+	if grid.is_point_solid(b): return result
+	var points := grid.get_point_path(a,b)
+	for i in range(1,points.size()):
+		result.append(Vector3(points[i].x,0,points[i].y))
+	if not points.is_empty(): result.append(dest)
+	return result
