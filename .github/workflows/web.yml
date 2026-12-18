@@ -37,3 +37,19 @@ jobs:
           name: interpolyaris-web
           path: build/
           if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/
+  deploy:
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish browser game
+        id: deployment
+        uses: actions/deploy-pages@v4
