@@ -38,6 +38,11 @@ var throw_delay := 0.0
 var nav_grid: AStarGrid2D
 var door_entry := Vector3.ZERO
 var door_exit := Vector3.ZERO
+var door_leaves: Array[Dictionary] = []
+var footprints: Array[Node3D] = []
+var last_step := Vector3.ZERO
+var foot_side := 1.0
+var walk_phase := 0.0
 func _ready():
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -68,7 +73,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.4"
+	version_label.text = "Техническая версия 0.5"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -157,6 +162,8 @@ func load_room(index: int):
 	shots.clear()
 	snowshots.clear()
 	bots.clear()
+	door_leaves.clear()
+	footprints.clear()
 	stunned=0
 	obstacles.clear()
 	waypoints.clear()
@@ -229,6 +236,7 @@ func load_room(index: int):
 				lm.emission_enabled=true
 				lm.emission=lm.albedo_color
 		speech.text="С Новым годом, ИнтерПолярис!"
+	last_step=player.position
 	build_navigation()
 	update_hud()
 func update_hud():
@@ -262,6 +270,7 @@ func _process(dt):
 	throw_delay=maxf(0,throw_delay-dt)
 	stunned=maxf(0,stunned-dt)
 	cooldown=maxf(0,cooldown-dt)
+	var previous_position := player.position
 	var direction := Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	if direction.length()>0:
 		waypoints.clear()
@@ -273,6 +282,7 @@ func _process(dt):
 		if player.position.distance_to(next)<0.12: waypoints.pop_front()
 	player.position.x=clampf(player.position.x,-10,10)
 	player.position.z=clampf(player.position.z,-7,7)
+	animate_motion(previous_position,dt)
 	var camera_focus := Vector3(player.position.x*0.35,0,player.position.z*0.25)
 	camera.position=camera.position.lerp(camera_focus+Vector3(0,12,15),minf(dt*4,1.0))
 	camera.look_at(camera_focus)
@@ -303,11 +313,11 @@ func _process(dt):
 		if clock>8:
 			speech.text="БОСС.ИИгорь: "+LINES[randi()%LINES.size()]
 			clock=0
-		if player.position.distance_to(door_exit)<0.85:
+		if player.position.distance_to(door_exit)<0.45:
 			if room==5 and ammo.is_empty():
 				speech.text="Сначала соберите снежки!"
 			else: load_room(room+1)
-		elif room>0 and player.position.distance_to(door_entry)<0.85: load_room(room-1)
+		elif room>0 and player.position.distance_to(door_entry)<0.45: load_room(room-1)
 	elif room==6:
 		boss.position.x=sin(elapsed*1.7)*1.7
 		attack_clock+=dt
@@ -412,10 +422,7 @@ func build_entrance():
 		box_mesh(Vector3(x,2,-7.41),Vector3(5.2,0.08,0.1),Color("333f50"),world)
 	for x in [-2.0,2.0]:
 		box_mesh(Vector3(x,1.8,-7.5),Vector3(0.23,3.6,0.48),Color("aeb6c4"),world)
-	for x in [-0.92,0.92]:
-		box_mesh(Vector3(x,1.5,-7.5),Vector3(1.78,3,0.25),Color("a92130"),world)
-		box_mesh(Vector3(x,2.0,-7.33),Vector3(1.22,1.25,0.08),Color("542533"),world)
-		box_mesh(Vector3(x*0.2,1.22,-7.29),Vector3(0.09,0.42,0.12),Color("e0c3a0"),world)
+	add_door_leaves(Vector3(0,0,-6.8),Color("a92130"))
 	box_mesh(Vector3(0,0.07,-5.7),Vector3(3.8,0.09,1.5),Color("71303b"),world)
 	for x in [-9.0,-4.0,4.0,9.0]:
 		var lamp := box_mesh(Vector3(x,3.6,-7.25),Vector3(2.2,0.12,0.2),Color("ffd38b"),world)
@@ -438,7 +445,7 @@ func make_door(p: Vector3, title: String):
 	for x in [-1.12,1.12]:
 		box_mesh(p+Vector3(x,1.35,-0.65),Vector3(0.18,2.7,0.32),frame,world)
 	box_mesh(p+Vector3(0,2.7,-0.65),Vector3(2.42,0.2,0.32),frame,world)
-	box_mesh(p+Vector3(0,1.25,-0.8),Vector3(2.0,2.5,0.12),Color("202b39"),world)
+	add_door_leaves(p,Color("a92130"))
 	box_mesh(p+Vector3(0,0.035,0),Vector3(2.0,0.06,1.3),Color("73513c"),world)
 	sign3d(title,p+Vector3(0,3.1,-0.5),world)
 func launch_snowball(origin: Vector3, ray: Vector3):
@@ -506,3 +513,42 @@ func update_snowballs(dt: float):
 			snowshots.remove_at(i)
 			update_hud()
 	if room==6 and ammo.is_empty() and snowshots.is_empty() and boss_hp>0: finish_game(false)
+
+func add_door_leaves(p: Vector3, color: Color):
+	for side in [-1.0,1.0]:
+		var hinge := Node3D.new()
+		world.add_child(hinge)
+		hinge.position=p+Vector3(side*1.03,0,-0.63)
+		box_mesh(Vector3(-side*0.5,1.25,0),Vector3(0.98,2.5,0.15),color,hinge)
+		box_mesh(Vector3(-side*0.5,1.73,0.09),Vector3(0.68,0.85,0.04),Color("546d84"),hinge)
+		box_mesh(Vector3(-side*0.85,1.0,0.13),Vector3(0.1,0.3,0.08),Color("e0c3a0"),hinge)
+		door_leaves.append({"node":hinge,"center":p,"side":side})
+func animate_motion(previous: Vector3, dt: float):
+	for door in door_leaves:
+		var hinge: Node3D=door.node
+		var center: Vector3=door.center
+		var angle: float=float(door.side)*1.45 if player.position.distance_to(center)<2.8 else 0.0
+		hinge.rotation.y=lerpf(hinge.rotation.y,angle,minf(dt*8.0,1.0))
+	var movement := player.position-previous
+	if movement.length()>0.002:
+		walk_phase+=dt*13.0
+		player.rotation.y=lerp_angle(player.rotation.y,atan2(movement.x,movement.z),minf(dt*10.0,1.0))
+		for child in player.get_children():
+			if child is MeshInstance3D:
+				child.rotation.z=sin(walk_phase)*0.07
+		if room<6 and player.position.distance_to(last_step)>0.62:
+			leave_footprint(movement.normalized())
+			last_step=player.position
+	else:
+		for child in player.get_children():
+			if child is MeshInstance3D: child.rotation.z=lerpf(child.rotation.z,0.0,minf(dt*12.0,1.0))
+func leave_footprint(direction: Vector3):
+	foot_side=-foot_side
+	var side := Vector3(direction.z,0,-direction.x)*foot_side*0.15
+	var p := player.position+side-direction*0.25
+	var mark := box_mesh(Vector3(p.x,0.07,p.z),Vector3(0.17,0.012,0.32),Color("657586") if room==0 else Color("505963"),world)
+	mark.rotation.y=atan2(direction.x,direction.z)
+	footprints.append(mark)
+	if footprints.size()>80:
+		var old: Node3D=footprints.pop_front()
+		old.queue_free()
