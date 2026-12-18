@@ -61,7 +61,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.2"
+	version_label.text = "Техническая версия 0.3"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -156,10 +156,10 @@ func load_room(index: int):
 	target = player.position
 	if room < 6:
 		if room == 0:
-			add_obstacle(Vector3(-5,0,-0.5),Vector3(1.6,1.3,1.5),"Кашпо [макет]")
-			add_obstacle(Vector3(4,0,3.8),Vector3(2.5,1.1,1.2),"Скамья [макет]")
-			add_obstacle(Vector3(2,0,-4),Vector3(2,1.4,1.4),"Стойка [макет]")
-			box_mesh(Vector3(0,1.5,-7.75),Vector3(3.2,3,0.2),Color("8e2027"),world)
+			add_planter(Vector3(-5,0,-0.5))
+			add_bench(Vector3(4,0,3.8))
+			add_planter(Vector3(2,0,-4))
+			build_entrance()
 		else:
 			add_obstacle(Vector3(-2,0,-4),Vector3(2,1.4,1.4),"Препятствие [макет]")
 			add_obstacle(Vector3(4,0,3.8),Vector3(2.5,1.1,1.2),"Препятствие [макет]")
@@ -339,3 +339,60 @@ func make_path(start: Vector3, dest: Vector3) -> Array[Vector3]:
 		result.append(Vector3(points[i].x,0,points[i].y))
 	if not points.is_empty(): result.append(dest)
 	return result
+
+func add_planter(p: Vector3):
+	obstacles.append(Rect2(Vector2(p.x-0.8,p.z-0.8),Vector2(1.6,1.6)).grow(0.48))
+	box_mesh(p+Vector3(0,0.45,0),Vector3(1.5,0.9,1.5),Color("d4d8df"),world)
+	for i in range(3):
+		var m := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius=0.05
+		cone.bottom_radius=0.85-i*0.18
+		cone.height=1.1
+		m.mesh=cone
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color=Color("225746")
+		m.material_override=mat
+		world.add_child(m)
+		m.position=p+Vector3(0,1.2+i*0.55,0)
+		sphere(p+Vector3(0.3-i*0.12,1.4+i*0.5,0.4),0.17,Color.WHITE,world)
+func add_bench(p: Vector3):
+	obstacles.append(Rect2(Vector2(p.x-1.25,p.z-0.6),Vector2(2.5,1.2)).grow(0.48))
+	for x in [-0.95,0.95]:
+		box_mesh(p+Vector3(x,0.28,0),Vector3(0.16,0.56,0.9),Color("343c48"),world)
+	for z in [-0.32,0.0,0.32]:
+		box_mesh(p+Vector3(0,0.62,z),Vector3(2.5,0.13,0.25),Color("80503a"),world)
+	box_mesh(p+Vector3(0,1.03,-0.45),Vector3(2.5,0.42,0.12),Color("80503a"),world)
+func build_entrance():
+	# Geometry study of the approved entrance, not a finished art asset.
+	for x in range(-10,11,2):
+		for z in range(-7,8,2):
+			var shade := Color("a6acb4") if (x+z)%4==1 else Color("939da9")
+			box_mesh(Vector3(x,0.015,z),Vector3(1.96,0.04,1.96),shade,world)
+	for x in [-7.0,7.0]:
+		box_mesh(Vector3(x,2,-7.65),Vector3(5.4,3.25,0.14),Color("364d69"),world)
+		for j in range(3):
+			box_mesh(Vector3(x-1.7+j*1.7,2,-7.52),Vector3(1.48,2.85,0.08),Color("80abc9"),world)
+		box_mesh(Vector3(x,2,-7.41),Vector3(5.2,0.08,0.1),Color("333f50"),world)
+	for x in [-2.0,2.0]:
+		box_mesh(Vector3(x,1.8,-7.5),Vector3(0.23,3.6,0.48),Color("aeb6c4"),world)
+	for x in [-0.92,0.92]:
+		box_mesh(Vector3(x,1.5,-7.5),Vector3(1.78,3,0.25),Color("a92130"),world)
+		box_mesh(Vector3(x,2.0,-7.33),Vector3(1.22,1.25,0.08),Color("542533"),world)
+		box_mesh(Vector3(x*0.2,1.22,-7.29),Vector3(0.09,0.42,0.12),Color("e0c3a0"),world)
+	box_mesh(Vector3(0,0.07,-5.7),Vector3(3.8,0.09,1.5),Color("71303b"),world)
+	for x in [-9.0,-4.0,4.0,9.0]:
+		var lamp := box_mesh(Vector3(x,3.6,-7.25),Vector3(2.2,0.12,0.2),Color("ffd38b"),world)
+		var mat := lamp.material_override as StandardMaterial3D
+		mat.emission_enabled=true
+		mat.emission=Color("ffd38b")
+		var light := OmniLight3D.new()
+		world.add_child(light)
+		light.position=Vector3(x,3.2,-6.8)
+		light.light_color=Color("ffd6a2")
+		light.light_energy=0.65
+		light.omni_range=6
+	for i in range(14):
+		var x := -9.5+float(i)*1.45
+		sphere(Vector3(x,3.75,-7.05),0.10,Color("ffd38b") if i%2==0 else Color("c73945"),world)
+	sign3d("НПП ИнтерПолярис",Vector3(0,4.1,-7.35),world)
