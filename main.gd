@@ -46,6 +46,12 @@ var walk_phase := 0.0
 var monitor_bars: Array[MeshInstance3D] = []
 var monitor_money: Label3D
 var boss_chair: Node3D
+var workers: Array[Dictionary] = []
+var mop: Node3D
+var last_seen := Vector3.ZERO
+var search_time := 0.0
+var patrol_index := 0
+var visible_to_cleaner := false
 func _ready():
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -76,7 +82,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.6"
+	version_label.text = "Техническая версия 0.7"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -165,6 +171,10 @@ func load_room(index: int):
 	shots.clear()
 	snowshots.clear()
 	bots.clear()
+	workers.clear()
+	search_time=0.0
+	patrol_index=0
+	visible_to_cleaner=false
 	monitor_bars.clear()
 	monitor_money=null
 	door_leaves.clear()
@@ -188,10 +198,13 @@ func load_room(index: int):
 			add_bench(Vector3(4,0,3.8))
 			add_planter(Vector3(2,0,-4))
 			build_entrance()
+		elif room==2:
+			build_machine_shop()
 		else:
 			add_obstacle(Vector3(-2,0,-4),Vector3(2,1.4,1.4),"Препятствие [макет]")
 			add_obstacle(Vector3(4,0,3.8),Vector3(2.5,1.1,1.2),"Препятствие [макет]")
 		cleaner = proxy(Vector3(9,0,6),"Уборщица [прокси]")
+		add_mop()
 		sign3d("БОСС.ИИгорь",Vector3(0,2.2,-7.2),world)
 		for i in range(COUNTS[room]):
 			var id := str(room)+":"+str(i)
@@ -200,6 +213,9 @@ func load_room(index: int):
 			if i==0 and room in [2,5]: kind=5
 			elif i==1: kind=3
 			var p := Vector3(-8+float(i%5)*4,0.45,-2+floorf(float(i)/5.0)*3)
+			if room==2:
+				var spots := [Vector3(-8,0.45,-2),Vector3(-3.5,0.45,-2),Vector3(1,0.45,-2),Vector3(5.5,0.45,-2),Vector3(8.5,0.45,-2),Vector3(-8,0.45,3),Vector3(-3.5,0.45,3),Vector3(1,0.45,3),Vector3(5.5,0.45,3),Vector3(8.5,0.45,3)]
+				p=spots[i]
 			var color := Color.WHITE if kind==1 else (Color("79cfff") if kind==3 else Color.GOLD)
 			var m := sphere(p,0.35,color,world)
 			balls.append({"id":id,"kind":kind,"node":m})
@@ -213,7 +229,7 @@ func load_room(index: int):
 			make_door(door_entry,ROOMS[room-1])
 			player.position=Vector3(-8.7,0,-4.8) if previous<room else Vector3(8.7,0,-4.8)
 			target=player.position
-		if room>=2:
+		if room>=3:
 			bots.append(proxy(Vector3(-5,0,3),"Сотрудник [прокси]"))
 			bots.append(proxy(Vector3(6,0,-3),"Сотрудник [прокси]"))
 		bots.append(cleaner)
@@ -304,10 +320,9 @@ func _process(dt):
 				b.node.queue_free()
 				balls.remove_at(i)
 				update_hud()
-		var pursuit := make_path(cleaner.position,player.position)
-		if not pursuit.is_empty() and stunned<=0:
-			cleaner.position=slide_step(cleaner.position,cleaner.position.move_toward(pursuit[0],1.7*dt)-cleaner.position,cleaner)
-		if cleaner.position.distance_to(player.position)<1.02 and cooldown==0 and stunned<=0:
+		update_cleaner(dt)
+		update_workers(dt)
+		if cleaner.position.distance_to(player.position)<1.02 and cooldown==0 and stunned<=0 and visible_to_cleaner:
 			hp-=1
 			cooldown=5
 			cleaner.position=Vector3(9,0,6)
@@ -320,7 +335,9 @@ func _process(dt):
 			speech.text="БОСС.ИИгорь: "+LINES[randi()%LINES.size()]
 			clock=0
 		if player.position.distance_to(door_exit)<0.45:
-			if room==5 and ammo.is_empty():
+			if room==2 and room_collected(2)<7:
+				speech.text="ЦМО: соберите не менее 7 из 10 снежков, чтобы пройти дальше."
+			elif room==5 and ammo.is_empty():
 				speech.text="Сначала соберите снежки!"
 			else: load_room(room+1)
 		elif room>0 and player.position.distance_to(door_entry)<0.45: load_room(room-1)
@@ -639,3 +656,86 @@ func update_monitors():
 		bar.position.y=3.03+h*0.5
 	if is_instance_valid(monitor_money):
 		monitor_money.text="РАСЧЁТ  •  %d ₽" % (int(elapsed*1730.0)%100000)
+
+func room_collected(index: int) -> int:
+	var total := 0
+	for key in collected:
+		if str(key).begins_with(str(index)+":"): total+=1
+	return total
+
+func build_machine_shop():
+	# Two rows of technical CNC proxies. Layout is a gameplay study, not a copy of the real shop.
+	for z in [-4.3,1.0]:
+		for x in [-5.7,-0.5,4.7]:
+			var p := Vector3(x,0,z)
+			box_mesh(p+Vector3(0,1.35,0),Vector3(3.0,2.7,1.8),Color("c4cbd0"),world)
+			box_mesh(p+Vector3(0,1.4,0.93),Vector3(1.7,1.6,0.07),Color("344451"),world)
+			box_mesh(p+Vector3(1.12,1.5,0.98),Vector3(0.55,0.8,0.12),Color("303840"),world)
+			box_mesh(p+Vector3(1.12,1.7,1.06),Vector3(0.38,0.23,0.05),Color("72b9d1"),world)
+			box_mesh(p+Vector3(0,0.2,0),Vector3(3.04,0.4,1.85),Color("a82d38"),world)
+			obstacles.append(Rect2(Vector2(x-1.5,z-0.9),Vector2(3.0,1.8)).grow(0.48))
+			var w := proxy(Vector3(x,0,z+2.05),"Оператор [прокси]")
+			bots.append(w)
+			workers.append({"node":w,"base":w.position,"phase":float(workers.size())*1.6})
+	for x in [-7.65,7.65]:
+		box_mesh(Vector3(x,0.035,0),Vector3(0.08,0.02,14),Color("e1c042"),world)
+
+func add_mop():
+	mop=Node3D.new()
+	cleaner.add_child(mop)
+	mop.position=Vector3(0.55,0,0.15)
+	var handle := box_mesh(Vector3(0,0.95,0),Vector3(0.065,1.9,0.065),Color("b38c5c"),mop)
+	handle.rotation.z=-0.16
+	box_mesh(Vector3(0.15,0.06,0),Vector3(0.58,0.12,0.24),Color("aabcc6"),mop)
+
+func can_see_player() -> bool:
+	var a := Vector2(cleaner.position.x,cleaner.position.z)
+	var b := Vector2(player.position.x,player.position.z)
+	if a.distance_to(b)>10.0: return false
+	var count := maxi(1,ceili(a.distance_to(b)*8.0))
+	for i in range(1,count):
+		var p := a.lerp(b,float(i)/float(count))
+		for rect in obstacles:
+			if rect.grow(-0.2).has_point(p): return false
+	return true
+
+func update_cleaner(dt: float):
+	visible_to_cleaner=can_see_player()
+	if stunned>0: return
+	var destination := cleaner.position
+	if visible_to_cleaner:
+		last_seen=player.position
+		search_time=2.5
+		destination=last_seen
+	elif search_time>0:
+		search_time-=dt
+		destination=last_seen
+	else:
+		var patrol := [Vector3(9,0,5.5),Vector3(-9,0,5.5),Vector3(-9,0,-6),Vector3(9,0,-6)]
+		destination=patrol[patrol_index]
+		if cleaner.position.distance_to(destination)<0.6:
+			patrol_index=(patrol_index+1)%patrol.size()
+	var path := make_path(cleaner.position,destination)
+	var previous := cleaner.position
+	if not path.is_empty():
+		var speed := 3.2 if visible_to_cleaner else 1.65
+		cleaner.position=slide_step(cleaner.position,cleaner.position.move_toward(path[0],speed*dt)-cleaner.position,cleaner)
+	var motion := cleaner.position-previous
+	if motion.length()>0.001:
+		cleaner.rotation.y=lerp_angle(cleaner.rotation.y,atan2(motion.x,motion.z),minf(dt*8.0,1.0))
+	if is_instance_valid(mop):
+		mop.rotation.x=sin(elapsed*6.0)*0.22
+	if room==2:
+		route.text="ЦМО: %d / 10 | %s | ЛКМ — идти, ПКМ — снежок" % [room_collected(2),"Вас заметили!" if visible_to_cleaner else "Вне поля зрения уборщицы"]
+
+func update_workers(dt: float):
+	for entry in workers:
+		var w: Node3D=entry.node
+		var base: Vector3=entry.base
+		var phase: float=entry.phase
+		var goal := base+Vector3(sin(elapsed*0.7+phase)*0.8,0,0.25*sin(elapsed+phase))
+		var previous := w.position
+		w.position=slide_step(w.position,w.position.move_toward(goal,0.9*dt)-w.position,w)
+		var motion := w.position-previous
+		if motion.length()>0.001:
+			w.rotation.y=lerp_angle(w.rotation.y,atan2(motion.x,motion.z),minf(dt*5.0,1.0))
