@@ -52,6 +52,7 @@ var last_seen := Vector3.ZERO
 var search_time := 0.0
 var patrol_index := 0
 var visible_to_cleaner := false
+var effects: Array[MeshInstance3D] = []
 func _ready():
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -82,7 +83,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.7"
+	version_label.text = "Техническая версия 0.8"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -172,6 +173,7 @@ func load_room(index: int):
 	snowshots.clear()
 	bots.clear()
 	workers.clear()
+	effects.clear()
 	search_time=0.0
 	patrol_index=0
 	visible_to_cleaner=false
@@ -198,11 +200,16 @@ func load_room(index: int):
 			add_bench(Vector3(4,0,3.8))
 			add_planter(Vector3(2,0,-4))
 			build_entrance()
+			add_large_tree(Vector3(-7.2,0,-5.0),false)
 		elif room==2:
 			build_machine_shop()
-		else:
-			add_obstacle(Vector3(-2,0,-4),Vector3(2,1.4,1.4),"Препятствие [макет]")
-			add_obstacle(Vector3(4,0,3.8),Vector3(2.5,1.1,1.2),"Препятствие [макет]")
+		elif room==1:
+			add_cabinet(Vector3(0,0,-3))
+			add_bench(Vector3(4,0,3.8))
+		elif room==3:
+			build_assembly()
+		elif room==4 or room==5:
+			build_offices()
 		cleaner = proxy(Vector3(9,0,6),"Уборщица [прокси]")
 		add_mop()
 		sign3d("БОСС.ИИгорь",Vector3(0,2.2,-7.2),world)
@@ -216,6 +223,7 @@ func load_room(index: int):
 			if room==2:
 				var spots := [Vector3(-8,0.45,-2),Vector3(-3.5,0.45,-2),Vector3(1,0.45,-2),Vector3(5.5,0.45,-2),Vector3(8.5,0.45,-2),Vector3(-8,0.45,3),Vector3(-3.5,0.45,3),Vector3(1,0.45,3),Vector3(5.5,0.45,3),Vector3(8.5,0.45,3)]
 				p=spots[i]
+			p=reachable_pickup(p,i)
 			var color := Color.WHITE if kind==1 else (Color("79cfff") if kind==3 else Color.GOLD)
 			var m := sphere(p,0.35,color,world)
 			balls.append({"id":id,"kind":kind,"node":m})
@@ -229,9 +237,7 @@ func load_room(index: int):
 			make_door(door_entry,ROOMS[room-1])
 			player.position=Vector3(-8.7,0,-4.8) if previous<room else Vector3(8.7,0,-4.8)
 			target=player.position
-		if room>=3:
-			bots.append(proxy(Vector3(-5,0,3),"Сотрудник [прокси]"))
-			bots.append(proxy(Vector3(6,0,-3),"Сотрудник [прокси]"))
+
 		bots.append(cleaner)
 	elif room==6:
 		build_boss_office()
@@ -239,24 +245,10 @@ func load_room(index: int):
 		target=player.position
 		speech.text="Ну что, добрались до меня? Последнее испытание начинается!"
 	else:
-		for i in range(6):
-			var mesh := MeshInstance3D.new()
-			var cone := CylinderMesh.new()
-			cone.top_radius=0
-			cone.bottom_radius=3.0-i*0.4
-			cone.height=2
-			mesh.mesh=cone
-			world.add_child(mesh)
-			mesh.position=Vector3(0,1+i*0.8,-3)
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color=Color("215039")
-			mesh.material_override=mat
-			for j in range(10):
-				var a := j*TAU/10.0
-				var lamp := sphere(Vector3(cos(a)*(2.6-i*0.4),0.6+i*0.8,-3+sin(a)*(2.6-i*0.4)),0.12,Color.from_hsv(j/10.0,0.9,1),world)
-				var lm := lamp.material_override as StandardMaterial3D
-				lm.emission_enabled=true
-				lm.emission=lm.albedo_color
+		build_entrance()
+		add_large_tree(Vector3(-7.2,0,-5.0),true)
+		player.position=Vector3(0,0,3)
+		target=player.position
 		speech.text="С Новым годом, ИнтерПолярис!"
 	last_step=player.position
 	build_navigation()
@@ -322,6 +314,8 @@ func _process(dt):
 				update_hud()
 		update_cleaner(dt)
 		update_workers(dt)
+		for spark in effects:
+			spark.visible=sin(elapsed*19.0+spark.position.x*5.0)>0.0
 		if cleaner.position.distance_to(player.position)<1.02 and cooldown==0 and stunned<=0 and visible_to_cleaner:
 			hp-=1
 			cooldown=5
@@ -725,8 +719,8 @@ func update_cleaner(dt: float):
 		cleaner.rotation.y=lerp_angle(cleaner.rotation.y,atan2(motion.x,motion.z),minf(dt*8.0,1.0))
 	if is_instance_valid(mop):
 		mop.rotation.x=sin(elapsed*6.0)*0.22
-	if room==2:
-		route.text="ЦМО: %d / 10 | %s | ЛКМ — идти, ПКМ — снежок" % [room_collected(2),"Вас заметили!" if visible_to_cleaner else "Вне поля зрения уборщицы"]
+	if room<6:
+		route.text="%s: %d / %d | %s | ЛКМ — идти, ПКМ — снежок" % [ROOMS[room],room_collected(room),COUNTS[room],"Вас заметили!" if visible_to_cleaner else "Вне поля зрения уборщицы"]
 
 func update_workers(dt: float):
 	for entry in workers:
@@ -739,3 +733,94 @@ func update_workers(dt: float):
 		var motion := w.position-previous
 		if motion.length()>0.001:
 			w.rotation.y=lerp_angle(w.rotation.y,atan2(motion.x,motion.z),minf(dt*5.0,1.0))
+
+func reachable_pickup(p: Vector3, index: int) -> Vector3:
+	if clear_point(p): return p
+	for radius in [1.0,2.0,3.0,4.0,5.0]:
+		for j in range(12):
+			var angle := TAU*float(j)/12.0+float(index)
+			var q := p+Vector3(cos(angle)*radius,0,sin(angle)*radius)
+			if absf(q.x)<9.7 and absf(q.z)<6.0 and clear_point(q): return q
+	return Vector3(-9,0.45,3.0+float(index%4)*0.6)
+func furniture_block(p: Vector3, size: Vector3):
+	obstacles.append(Rect2(Vector2(p.x-size.x/2,p.z-size.z/2),Vector2(size.x,size.z)).grow(0.48))
+func add_cabinet(p: Vector3):
+	box_mesh(p+Vector3(0,1.25,0),Vector3(2.4,2.5,1.05),Color("76533c"),world)
+	for y in [0.55,1.35,2.15]:
+		box_mesh(p+Vector3(0,y,0.56),Vector3(2.25,0.73,0.08),Color("986d4e"),world)
+		box_mesh(p+Vector3(0,y,0.64),Vector3(0.32,0.05,0.08),Color("d4c6a9"),world)
+	furniture_block(p,Vector3(2.4,2.5,1.05))
+func add_workbench(p: Vector3, wide: bool=false):
+	var width := 4.0 if wide else 2.8
+	box_mesh(p+Vector3(0,0.98,0),Vector3(width,0.22,1.6),Color("79726b"),world)
+	for x in [-width/2+0.25,width/2-0.25]:
+		box_mesh(p+Vector3(x,0.45,0),Vector3(0.28,0.9,1.35),Color("535e67"),world)
+	# Solid modesty panel provides a visible hiding place.
+	box_mesh(p+Vector3(0,0.52,-0.65),Vector3(width-0.4,0.9,0.15),Color("686e74"),world)
+	furniture_block(p,Vector3(width,1.1,1.6))
+func add_worker(p: Vector3, title: String):
+	var w := proxy(p,title)
+	bots.append(w)
+	workers.append({"node":w,"base":p,"phase":float(workers.size())*1.6})
+func build_assembly():
+	for x in [-5.0,4.5]:
+		var p := Vector3(x,0,-2.8)
+		add_workbench(p,true)
+		var rotor := MeshInstance3D.new()
+		var cylinder := CylinderMesh.new()
+		cylinder.top_radius=0.58
+		cylinder.bottom_radius=0.58
+		cylinder.height=2.2
+		rotor.mesh=cylinder
+		world.add_child(rotor)
+		rotor.rotation.z=PI/2
+		rotor.position=p+Vector3(0,1.65,0)
+		for j in range(3):
+			var part := sphere(p+Vector3(-0.75+float(j)*0.75,1.65,0),0.66,Color("748a9a"),world)
+			part.scale=Vector3(0.25,1.0,1.0)
+		add_worker(p+Vector3(0,0,1.85),"Сборщик [прокси]")
+	add_workbench(Vector3(-4,0,3),true)
+	add_worker(Vector3(-4,0,4.8),"Сварщик [прокси]")
+	for j in range(9):
+		var angle := float(j)*TAU/9.0
+		var spark := sphere(Vector3(-4+cos(angle)*0.35,1.5+float(j%3)*0.19,3+sin(angle)*0.35),0.045,Color("ffd060"),world)
+		var mat := spark.material_override as StandardMaterial3D
+		mat.emission_enabled=true
+		mat.emission=Color("ffb838")
+		effects.append(spark)
+	add_cabinet(Vector3(5,0,3.7))
+func build_offices():
+	for x in [-5.3,4.7]:
+		var p := Vector3(x,0,-2.5)
+		add_workbench(p,room==5 and x<0)
+		box_mesh(p+Vector3(0,1.55,-0.35),Vector3(1.05,0.7,0.16),Color("263a4d"),world)
+		box_mesh(p+Vector3(0,1.15,0.1),Vector3(0.85,0.07,0.35),Color("32383f"),world)
+		for j in range(3):
+			box_mesh(p+Vector3(0.85,1.12+float(j)*0.055,0.25),Vector3(0.45,0.05,0.55),Color("e2e0d8"),world)
+		var title := "Технолог [прокси]" if room==4 else ("Главный бухгалтер [прокси]" if x<0 else "Бухгалтер [прокси]")
+		add_worker(p+Vector3(0,0,1.8),title)
+		add_cabinet(Vector3(x,0,3.4))
+func add_large_tree(p: Vector3, lit: bool):
+	furniture_block(p,Vector3(3.0,4.8,3.0))
+	box_mesh(p+Vector3(0,0.4,0),Vector3(0.45,0.8,0.45),Color("705039"),world)
+	for i in range(6):
+		var m := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		var radius := 1.65-float(i)*0.24
+		cone.top_radius=0.02
+		cone.bottom_radius=radius
+		cone.height=1.6
+		m.mesh=cone
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color=Color("225440")
+		m.material_override=mat
+		world.add_child(m)
+		m.position=p+Vector3(0,1.2+float(i)*0.65,0)
+		for j in range(9):
+			var angle := float(j)*TAU/9.0
+			var color := Color.from_hsv(float(j)/9.0,0.85,1.0) if lit else Color("d4c6ad")
+			var ornament := sphere(m.position+Vector3(cos(angle)*radius*0.8,-0.35,sin(angle)*radius*0.8),0.1,color,world)
+			var om := ornament.material_override as StandardMaterial3D
+			om.emission_enabled=lit
+			om.emission=color
+	sphere(p+Vector3(0,5.35,0),0.23,Color("e9b64e"),world)
