@@ -53,6 +53,7 @@ var search_time := 0.0
 var patrol_index := 0
 var visible_to_cleaner := false
 var effects: Array[MeshInstance3D] = []
+var robot_joints: Array[Node3D] = []
 func _ready():
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -83,7 +84,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.8"
+	version_label.text = "Техническая версия 0.9"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -174,6 +175,7 @@ func load_room(index: int):
 	bots.clear()
 	workers.clear()
 	effects.clear()
+	robot_joints.clear()
 	search_time=0.0
 	patrol_index=0
 	visible_to_cleaner=false
@@ -201,18 +203,19 @@ func load_room(index: int):
 			add_planter(Vector3(2,0,-4))
 			build_entrance()
 			add_large_tree(Vector3(-7.2,0,-5.0),false)
+			add_directory()
 		elif room==2:
 			build_machine_shop()
 		elif room==1:
-			add_cabinet(Vector3(0,0,-3))
-			add_bench(Vector3(4,0,3.8))
+			build_staircase()
 		elif room==3:
 			build_assembly()
 		elif room==4 or room==5:
 			build_offices()
 		cleaner = proxy(Vector3(9,0,6),"Уборщица [прокси]")
 		add_mop()
-		sign3d("БОСС.ИИгорь",Vector3(0,2.2,-7.2),world)
+		add_wall_monitor(Vector3(0,2.8,-7.45))
+		add_room_trim()
 		for i in range(COUNTS[room]):
 			var id := str(room)+":"+str(i)
 			if collected.has(id): continue
@@ -314,6 +317,8 @@ func _process(dt):
 				update_hud()
 		update_cleaner(dt)
 		update_workers(dt)
+		for i in range(robot_joints.size()):
+			robot_joints[i].rotation.z=sin(elapsed*1.1+float(i))*0.28
 		for spark in effects:
 			spark.visible=sin(elapsed*19.0+spark.position.x*5.0)>0.0
 		if cleaner.position.distance_to(player.position)<1.02 and cooldown==0 and stunned<=0 and visible_to_cleaner:
@@ -612,6 +617,7 @@ func build_boss_office():
 	boss.scale=Vector3(1.65,1.55,1.65)
 	for child in boss.get_children():
 		if child is MeshInstance3D: child.position.y-=0.18
+	add_boss_desk_items()
 	build_monitor(-3.45,"ПРОИЗВОДСТВО / АНАЛИТИКА",false)
 	build_monitor(3.45,"ФИНАНСЫ / ДЕНЬГИ",true)
 func screen_text(value: String,p: Vector3,size: int) -> Label3D:
@@ -668,9 +674,15 @@ func build_machine_shop():
 			box_mesh(p+Vector3(1.12,1.7,1.06),Vector3(0.38,0.23,0.05),Color("72b9d1"),world)
 			box_mesh(p+Vector3(0,0.2,0),Vector3(3.04,0.4,1.85),Color("a82d38"),world)
 			obstacles.append(Rect2(Vector2(x-1.5,z-0.9),Vector2(3.0,1.8)).grow(0.48))
+			box_mesh(p+Vector3(-0.45,1.4,1.0),Vector3(0.06,1.45,0.07),Color("b8c2ca"),world)
+			box_mesh(p+Vector3(0.32,1.4,1.0),Vector3(0.06,0.7,0.1),Color("d9dce1"),world)
+			box_mesh(p+Vector3(0,2.68,0),Vector3(2.85,0.15,1.7),Color("a82d38"),world)
+			add_signal_tower(p+Vector3(1.0,2.75,0))
 			var w := proxy(Vector3(x,0,z+2.05),"Оператор [прокси]")
 			bots.append(w)
 			workers.append({"node":w,"base":w.position,"phase":float(workers.size())*1.6})
+	add_tool_cart(Vector3(-7.8,0,1.0))
+	add_tool_cart(Vector3(7.7,0,-3.9))
 	for x in [-7.65,7.65]:
 		box_mesh(Vector3(x,0.035,0),Vector3(0.08,0.02,14),Color("e1c042"),world)
 
@@ -763,6 +775,8 @@ func add_worker(p: Vector3, title: String):
 	bots.append(w)
 	workers.append({"node":w,"base":p,"phase":float(workers.size())*1.6})
 func build_assembly():
+	add_robot_arm(Vector3(-5.0,0,-5.7))
+	add_robot_arm(Vector3(4.5,0,-5.7))
 	for x in [-5.0,4.5]:
 		var p := Vector3(x,0,-2.8)
 		add_workbench(p,true)
@@ -789,6 +803,7 @@ func build_assembly():
 		mat.emission=Color("ffb838")
 		effects.append(spark)
 	add_cabinet(Vector3(5,0,3.7))
+	add_tool_cart(Vector3(7.7,0,0.5))
 func build_offices():
 	for x in [-5.3,4.7]:
 		var p := Vector3(x,0,-2.5)
@@ -799,7 +814,9 @@ func build_offices():
 			box_mesh(p+Vector3(0.85,1.12+float(j)*0.055,0.25),Vector3(0.45,0.05,0.55),Color("e2e0d8"),world)
 		var title := "Технолог [прокси]" if room==4 else ("Главный бухгалтер [прокси]" if x<0 else "Бухгалтер [прокси]")
 		add_worker(p+Vector3(0,0,1.8),title)
-		add_cabinet(Vector3(x,0,3.4))
+		add_bookcase(Vector3(x,0,3.4))
+		add_office_chair(p+Vector3(0,0,-1.45))
+		add_desk_lamp(p+Vector3(-0.95,1.1,0))
 func add_large_tree(p: Vector3, lit: bool):
 	furniture_block(p,Vector3(3.0,4.8,3.0))
 	box_mesh(p+Vector3(0,0.4,0),Vector3(0.45,0.8,0.45),Color("705039"),world)
@@ -824,3 +841,102 @@ func add_large_tree(p: Vector3, lit: bool):
 			om.emission_enabled=lit
 			om.emission=color
 	sphere(p+Vector3(0,5.35,0),0.23,Color("e9b64e"),world)
+
+func add_room_trim():
+	for x in [-6.0,6.0]:
+		var strip := box_mesh(Vector3(x,3.65,-7.4),Vector3(5.4,0.12,0.12),Color("ffd39c"),world)
+		var mat := strip.material_override as StandardMaterial3D
+		mat.emission_enabled=true
+		mat.emission=Color("f7ac65")
+func add_wall_monitor(p: Vector3):
+	box_mesh(p,Vector3(3.2,1.45,0.18),Color("152330"),world)
+	var panel := box_mesh(p+Vector3(0,0,0.12),Vector3(3.0,1.25,0.06),Color("315b7a"),world)
+	var mat := panel.material_override as StandardMaterial3D
+	mat.emission_enabled=true
+	mat.emission=Color("20435e")
+	screen_text("БОСС.ИИгорь",p+Vector3(0,0.1,0.18),36)
+func add_directory():
+	var p := Vector3(-3.7,0,-7.1)
+	box_mesh(p+Vector3(0,1.8,0),Vector3(2.5,2.7,0.15),Color("d9dce0"),world)
+	box_mesh(p+Vector3(0,2.8,0.1),Vector3(2.45,0.45,0.08),Color("a92130"),world)
+	screen_text("НПП ИнтерПолярис",p+Vector3(0,2.8,0.16),19)
+	for i in range(5):
+		screen_text(ROOMS[i+1]+"  →",p+Vector3(0,2.35-float(i)*0.37,0.16),18)
+func build_staircase():
+	# Side staircase with handrails; walkable passage remains open.
+	var p := Vector3(-2.2,0,-3.6)
+	for i in range(8):
+		var h := 0.17*float(i+1)
+		box_mesh(p+Vector3(0,h/2,1.5-float(i)*0.42),Vector3(3.6,h,0.43),Color("a5adb8"),world)
+	for x in [-1.85,1.85]:
+		for i in range(4):
+			box_mesh(p+Vector3(x,0.75+float(i)*0.34,1.5-float(i)*0.84),Vector3(0.08,1.3,0.08),Color("303a46"),world)
+		var rail := box_mesh(p+Vector3(x,1.95,0),Vector3(0.13,0.13,3.8),Color("303a46"),world)
+		rail.rotation.x=0.38
+	furniture_block(p,Vector3(3.8,1.8,3.4))
+	add_planter(Vector3(4.8,0,-3.0))
+	add_bench(Vector3(4,0,3.8))
+	sign3d("А",Vector3(-5.5,2.1,-7.25),world)
+func add_signal_tower(p: Vector3):
+	for i in range(3):
+		var color: Color = [Color("c6373e"),Color("eac84b"),Color("63ca82")][i]
+		var m := box_mesh(p+Vector3(0,float(i)*0.16,0),Vector3(0.13,0.15,0.13),color,world)
+		if i==2:
+			var mat := m.material_override as StandardMaterial3D
+			mat.emission_enabled=true
+			mat.emission=color
+func add_tool_cart(p: Vector3):
+	box_mesh(p+Vector3(0,0.55,0),Vector3(1.1,0.9,0.8),Color("a82d38"),world)
+	for i in range(3):
+		box_mesh(p+Vector3(0,0.3+float(i)*0.23,0.43),Vector3(0.93,0.19,0.06),Color("b9c3cb"),world)
+	for x in [-0.38,0.38]:
+		for z in [-0.28,0.28]:
+			sphere(p+Vector3(x,0.12,z),0.14,Color("26303b"),world)
+	furniture_block(p,Vector3(1.1,0.95,0.8))
+func add_robot_arm(p: Vector3):
+	box_mesh(p+Vector3(0,0.3,0),Vector3(1.4,0.6,1.4),Color("606974"),world)
+	var pivot := Node3D.new()
+	world.add_child(pivot)
+	pivot.position=p+Vector3(0,0.65,0)
+	var yellow := Color("e6ad27")
+	sphere(Vector3.ZERO,0.35,yellow,pivot)
+	box_mesh(Vector3(0,0.8,0),Vector3(0.38,1.6,0.38),yellow,pivot)
+	var elbow := Node3D.new()
+	pivot.add_child(elbow)
+	elbow.position=Vector3(0,1.6,0)
+	elbow.rotation.x=0.8
+	sphere(Vector3.ZERO,0.28,Color("303943"),elbow)
+	box_mesh(Vector3(0,0.62,0),Vector3(0.30,1.24,0.30),yellow,elbow)
+	box_mesh(Vector3(0,1.30,0),Vector3(0.5,0.15,0.24),Color("414a52"),elbow)
+	robot_joints.append(pivot)
+	furniture_block(p,Vector3(1.4,0.6,1.4))
+func add_bookcase(p: Vector3):
+	var wood := Color("76533c")
+	for x in [-1.15,1.15]:
+		box_mesh(p+Vector3(x,1.25,0),Vector3(0.15,2.5,0.9),wood,world)
+	box_mesh(p+Vector3(0,1.25,-0.43),Vector3(2.4,2.5,0.12),wood,world)
+	for row in range(4):
+		var y := 0.12+float(row)*0.6
+		box_mesh(p+Vector3(0,y,0),Vector3(2.4,0.12,0.9),wood,world)
+		for j in range(7):
+			var color: Color = [Color("9d3542"),Color("476982"),Color("d2c49f")][(row+j)%3]
+			box_mesh(p+Vector3(-0.91+float(j)*0.29,y+0.29,0),Vector3(0.22,0.46,0.55),color,world)
+	furniture_block(p,Vector3(2.4,2.5,0.9))
+func add_office_chair(p: Vector3):
+	box_mesh(p+Vector3(0,0.65,0),Vector3(0.78,0.18,0.76),Color("333c49"),world)
+	box_mesh(p+Vector3(0,1.05,-0.36),Vector3(0.78,0.78,0.14),Color("333c49"),world)
+	box_mesh(p+Vector3(0,0.3,0),Vector3(0.14,0.6,0.14),Color("9ca4ae"),world)
+	furniture_block(p,Vector3(0.78,1.5,0.76))
+func add_desk_lamp(p: Vector3):
+	box_mesh(p+Vector3(0,0.06,0),Vector3(0.42,0.12,0.36),Color("c89c55"),world)
+	box_mesh(p+Vector3(0,0.42,0),Vector3(0.08,0.72,0.08),Color("c89c55"),world)
+	var shade := box_mesh(p+Vector3(0.14,0.8,0),Vector3(0.45,0.2,0.36),Color("e6bc72"),world)
+	var mat := shade.material_override as StandardMaterial3D
+	mat.emission_enabled=true
+	mat.emission=Color("c69042")
+func add_boss_desk_items():
+	for j in range(5):
+		box_mesh(Vector3(-2.7,1.34+float(j)*0.045,-3.4),Vector3(0.65,0.04,0.8),Color("dedbd4"),world)
+	box_mesh(Vector3(2.4,1.43,-3.2),Vector3(0.9,0.07,0.6),Color("242e3a"),world)
+	box_mesh(Vector3(2.4,1.76,-3.47),Vector3(0.9,0.6,0.08),Color("263b4c"),world)
+	add_desk_lamp(Vector3(-3.3,1.3,-3.3))
