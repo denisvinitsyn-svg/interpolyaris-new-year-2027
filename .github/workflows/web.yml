@@ -32,6 +32,13 @@ jobs:
           test -s build/index.html
           test -s build/index.wasm
           test -s build/index.pck
+      - name: Version all browser resources
+        run: |
+          release="v03-${GITHUB_SHA:0:8}"
+          mkdir -p "build/$release"
+          find build -maxdepth 1 -type f -exec mv {} "build/$release/" \;
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=%s/index.html"><a href="%s/index.html">Open game</a>' "$release" "$release" > build/index.html
+          printf '%s\n' "$release" > build/version.txt
       - uses: actions/upload-artifact@v4
         with:
           name: interpolyaris-web
