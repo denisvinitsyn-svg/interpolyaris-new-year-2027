@@ -469,7 +469,7 @@ func update_snowballs(dt: float):
 		var old := m.position
 		m.position+=Vector3(s.dir)*16*dt
 		s.ttl-=dt
-		var consumed := s.ttl<=0
+		var consumed: bool = float(s.ttl) <= 0.0
 		if room==6:
 			var center := boss.position+Vector3(0,1,0)
 			var near := Geometry3D.get_closest_point_to_segment(center,old,m.position)
