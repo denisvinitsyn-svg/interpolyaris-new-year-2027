@@ -240,6 +240,9 @@ func load_room(index: int):
 			balls.append({"id":id,"kind":kind,"node":m})
 		if room==0:
 			door_exit=Vector3(0,0,-6.8)
+			if previous==1:
+				player.position=Vector3(0,0,-5.0)
+				target=player.position
 			sign3d(ROOMS[1],Vector3(0,3.0,-6.9),world)
 		elif room==1:
 			door_entry=Vector3(0,0,6.8)
@@ -564,12 +567,12 @@ func update_snowballs(dt: float):
 						tween.tween_property(bot,"rotation:z",0.0,0.2)
 					break
 		if room!=6 and not clear_point(m.position) and m.position.y<1.6: consumed=true
-		if room==6 and m.position.y<1.25 and m.position.z>-4.2 and m.position.z<0.7 and absf(m.position.x)<(4.0 if m.position.z<-2.4 else 0.8): consumed=true
+		if room==7 and m.position.y<1.25 and m.position.z>-4.2 and m.position.z<0.7 and absf(m.position.x)<(4.0 if m.position.z<-2.4 else 0.8): consumed=true
 		if consumed:
 			m.queue_free()
 			snowshots.remove_at(i)
 			update_hud()
-	if room==6 and ammo.is_empty() and snowshots.is_empty() and boss_hp>0: finish_game(false)
+	if room==7 and ammo.is_empty() and snowshots.is_empty() and boss_hp>0: finish_game(false)
 
 func add_door_leaves(p: Vector3, color: Color):
 	for side in [-1.0,1.0]:
@@ -593,7 +596,7 @@ func animate_motion(previous: Vector3, dt: float):
 		for child in player.get_children():
 			if child is MeshInstance3D:
 				child.rotation.z=sin(walk_phase)*0.07
-		if room<6 and player.position.distance_to(last_step)>0.62:
+		if room<7 and player.position.distance_to(last_step)>0.62:
 			leave_footprint(movement.normalized())
 			last_step=player.position
 	else:
@@ -1012,8 +1015,6 @@ func build_entrance_hall():
 	box_mesh(Vector3(-9.95,1.45,-5.0),Vector3(0.9,0.16,1.4),Color("e5e7e9"),world)
 	proxy(Vector3(-9.8,1.55,-5.0),"Маскот на подоконнике [макет]")
 	# Boss monitor watches this room; cleaner is intentionally absent from the entry lobby.
-	add_wall_monitor(Vector3(0,2.8,-7.45))
-	add_room_trim()
 	add_bench(Vector3(4.8,0,4.6))
 
 func add_lobby_tree(p: Vector3):
