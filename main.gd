@@ -100,26 +100,25 @@ func _ready():
 	route = Label.new()
 	route.position = Vector2(20,655)
 	canvas.add_child(route)
-	# Approved artwork and responsive live controls.
+	# Approved artwork. Live name field and button are placed over the artwork's own controls.
 	var title_bg := TextureRect.new()
 	title_bg.texture = preload("res://title_screen.png")
 	title_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	title_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	title_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(title_bg)
 	title_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var title_overlay := Control.new()
 	canvas.add_child(title_overlay)
 	title_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	title_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_overlay.mouse_filter = Control.MOUSE_FILTER_PASS
 	menu = VBoxContainer.new()
 	title_overlay.add_child(menu)
 	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var field := LineEdit.new()
 	title_overlay.add_child(field)
-	field.set_anchor(SIDE_LEFT,0.368)
-	field.set_anchor(SIDE_RIGHT,0.615)
-	field.set_anchor(SIDE_TOP,0.705)
-	field.set_anchor(SIDE_BOTTOM,0.755)
+	field.mouse_filter = Control.MOUSE_FILTER_STOP
+	field.focus_mode = Control.FOCUS_ALL
 	field.placeholder_text = "Имя и фамилия"
 	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	field.add_theme_font_size_override("font_size",24)
@@ -127,14 +126,14 @@ func _ready():
 	field.add_theme_color_override("font_placeholder_color",Color("59647a"))
 	var field_style := StyleBoxFlat.new()
 	field_style.bg_color = Color("e6e9fa")
-	field_style.set_corner_radius_all(10)
+	field_style.set_corner_radius_all(12)
+	field_style.set_border_width_all(2)
+	field_style.border_color = Color("f5bd83")
 	field.add_theme_stylebox_override("normal",field_style)
 	var button := Button.new()
 	title_overlay.add_child(button)
-	button.set_anchor(SIDE_LEFT,0.355)
-	button.set_anchor(SIDE_RIGHT,0.628)
-	button.set_anchor(SIDE_TOP,0.80)
-	button.set_anchor(SIDE_BOTTOM,0.90)
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	button.focus_mode = Control.FOCUS_ALL
 	button.flat = true
 	button.tooltip_text = "Начать игру"
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -142,9 +141,8 @@ func _ready():
 	button.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
 	button.add_theme_stylebox_override("pressed",StyleBoxEmpty.new())
 	button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-	field.text_submitted.connect(func(_value): button.pressed.emit())
-	button.pressed.connect(func():
-		if field.text.strip_edges().is_empty(): return
+	var start_game := func():
+		if started or field.text.strip_edges().is_empty(): return
 		player_name = field.text.strip_edges()
 		started = true
 		title_bg.hide()
@@ -152,7 +150,22 @@ func _ready():
 		menu.hide()
 		load_room(0)
 		speech.text = "Внимание, сотрудники ИнтерПоляриса! Новый год отменяется!"
-	)
+	button.pressed.connect(start_game)
+	field.text_submitted.connect(func(_value): start_game.call())
+	_layout_title_controls(field,button)
+	get_viewport().size_changed.connect(func(): _layout_title_controls(field,button))
+	field.grab_focus()
+func _layout_title_controls(field: LineEdit, button: Button):
+	var view_size := get_viewport().get_visible_rect().size
+	# The title artwork is stretched to the full viewport. These rectangles match
+	# the central name plate and the red start button in title_screen.png.
+	field.position = Vector2(view_size.x*0.365,view_size.y*0.715)
+	field.size = Vector2(view_size.x*0.27,view_size.y*0.082)
+	field.z_index = 20
+	button.position = Vector2(view_size.x*0.355,view_size.y*0.815)
+	button.size = Vector2(view_size.x*0.29,view_size.y*0.145)
+	button.z_index = 20
+
 func box_mesh(pos: Vector3, size: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
