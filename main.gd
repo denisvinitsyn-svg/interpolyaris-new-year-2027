@@ -72,9 +72,9 @@ func _ready():
 	add_child(light)
 	camera = Camera3D.new()
 	add_child(camera)
-	camera.position = Vector3(0,8.5,15)
+	camera.position = Vector3(0,10.5,20)
 	camera.fov = 52.0
-	camera.look_at(Vector3(0,0.8,0))
+	camera.look_at(Vector3(0,1.0,0))
 	camera.current = true
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
@@ -87,7 +87,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.16"
+	version_label.text = "Техническая версия 0.18"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -119,9 +119,9 @@ func _ready():
 	title_overlay.add_child(field)
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
 	field.focus_mode = Control.FOCUS_ALL
-	field.placeholder_text = ""
+	field.placeholder_text = "Имя и фамилия"
 	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	field.add_theme_font_size_override("font_size",26)
+	field.add_theme_font_size_override("font_size",28)
 	field.add_theme_color_override("font_color",Color("28334b"))
 	field.add_theme_color_override("font_placeholder_color",Color("28334b"))
 	# Transparent control: the input is drawn directly over the existing name plate.
@@ -159,11 +159,11 @@ func _ready():
 func _layout_title_controls(field: LineEdit, button: Button):
 	var view_size := get_viewport().get_visible_rect().size
 	# Align live text to the original illustrated name plate and keep the red button hitbox over its artwork.
-	field.position = Vector2(view_size.x*0.355,view_size.y*0.705)
-	field.size = Vector2(view_size.x*0.29,view_size.y*0.085)
+	field.position = Vector2(view_size.x*0.315,view_size.y*0.675)
+	field.size = Vector2(view_size.x*0.37,view_size.y*0.092)
 	field.z_index = 20
-	button.position = Vector2(view_size.x*0.355,view_size.y*0.815)
-	button.size = Vector2(view_size.x*0.29,view_size.y*0.145)
+	button.position = Vector2(view_size.x*0.31,view_size.y*0.795)
+	button.size = Vector2(view_size.x*0.38,view_size.y*0.135)
 	button.z_index = 20
 func box_mesh(pos: Vector3, size: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
@@ -197,6 +197,8 @@ func sign3d(value: String, pos: Vector3, parent: Node3D):
 	parent.add_child(l)
 	l.position = pos
 func proxy(pos: Vector3, label: String) -> Node3D:
+	if room==0 and not label.begins_with("БОСС"):
+		return add_block_mascot(pos,label,Color("b92531"))
 	var n := Node3D.new()
 	world.add_child(n)
 	n.position = pos
@@ -211,6 +213,17 @@ func proxy(pos: Vector3, label: String) -> Node3D:
 		mascot.pixel_size = 0.022 if label.begins_with("Интерполярик") else 0.018
 		mascot.position = Vector3(0,0.78,0)
 		n.add_child(mascot)
+	return n
+func add_block_mascot(pos: Vector3, label: String, uniform: Color) -> Node3D:
+	# Temporary square-head / rectangular-body placeholder only; no invented mascot artwork.
+	var n := Node3D.new()
+	world.add_child(n)
+	n.position = pos
+	var dark := Color("27394c")
+	box_mesh(Vector3(0,0.92,0),Vector3(0.68,0.82,0.42),uniform,n)
+	box_mesh(Vector3(0,1.62,0),Vector3(0.62,0.62,0.58),Color("b9c3cc"),n)
+	for x in [-0.48,0.48]: box_mesh(Vector3(x,0.98,0),Vector3(0.20,0.72,0.24),uniform,n)
+	for x in [-0.20,0.20]: box_mesh(Vector3(x,0.28,0),Vector3(0.22,0.52,0.25),dark,n)
 	return n
 func load_room(index: int):
 	var previous := room
@@ -238,7 +251,7 @@ func load_room(index: int):
 	stunned=0
 	obstacles.clear()
 	waypoints.clear()
-	box_mesh(Vector3(0,-0.15,0),Vector3(22,0.3,16),Color("777e89"),world)
+	box_mesh(Vector3(0,-0.15,0),Vector3(34,0.3,32) if room==0 else Vector3(22,0.3,16),Color("d9e2ec") if room==0 else Color("777e89"),world)
 	if room==0 or room>=7:
 		box_mesh(Vector3(0,2,-8),Vector3(22,4,0.3),Color("444c59"),world)
 	else:
@@ -250,15 +263,7 @@ func load_room(index: int):
 	target = player.position
 	if room < 6:
 		if room == 0:
-			add_planter(Vector3(-5,0,-0.5))
-			add_bench(Vector3(4,0,3.8))
-			add_planter(Vector3(2,0,-4))
 			build_entrance()
-			add_large_tree(Vector3(-7.4,0,-1.6),true)
-			add_directory()
-			add_worker(Vector3(-4.2,0,2.5),"Сотрудник НПП")
-			add_worker(Vector3(2.4,0,1.2),"Сотрудник НПП")
-			add_worker(Vector3(5.2,0,-1.8),"Сотрудник НПП")
 		elif room==1:
 			build_staircase()
 		elif room==2:
@@ -281,7 +286,10 @@ func load_room(index: int):
 			if i==0 and room in [2,5]: kind=5
 			elif i==1: kind=3
 			var p := Vector3(-8+float(i%5)*4,0.45,-2+floorf(float(i)/5.0)*3)
-			if room==1:
+			if room==0:
+				var entry_spots := [Vector3(-8,0.45,7),Vector3(-5,0.45,10),Vector3(-2,0.45,7),Vector3(2,0.45,10),Vector3(5,0.45,7),Vector3(8,0.45,10),Vector3(-7,0.45,12),Vector3(-2.5,0.45,13),Vector3(2.5,0.45,13),Vector3(7,0.45,12)]
+				p=entry_spots[i]
+			elif room==1:
 				var lobby_spots := [Vector3(-7,0.45,2),Vector3(-3,0.45,-4),Vector3(5,0.45,-4),Vector3(7,0.45,2),Vector3(-8,0.45,-6),Vector3(1,0.45,4)]
 				p=lobby_spots[i]
 			elif room==2:
@@ -383,11 +391,12 @@ func _process(dt):
 		var next: Vector3 = waypoints[0]
 		player.position=slide_step(player.position,player.position.move_toward(next,5*dt)-player.position)
 		if player.position.distance_to(next)<0.12: waypoints.pop_front()
-	player.position.x=clampf(player.position.x,-10,10)
-	player.position.z=clampf(player.position.z,-7,7)
+	player.position.x=clampf(player.position.x,-15.5 if room==0 else -10.0,15.5 if room==0 else 10.0)
+	player.position.z=clampf(player.position.z,-14.0 if room==0 else -7.0,14.0 if room==0 else 7.0)
 	animate_motion(previous_position,dt)
-	var camera_focus := Vector3(player.position.x*0.18,0.8,player.position.z*0.12)
-	camera.position=camera.position.lerp(camera_focus+Vector3(0,8.5,15),minf(dt*3.0,1.0))
+	var camera_focus := Vector3(player.position.x*0.12,1.0,player.position.z*0.08)
+	var camera_offset := Vector3(0,10.5,20.0) if room==0 else Vector3(0,8.5,15.0)
+	camera.position=camera.position.lerp(camera_focus+camera_offset,minf(dt*3.0,1.0))
 	camera.look_at(camera_focus+Vector3(0,0.35,0))
 	update_snowballs(dt)
 	if finished: return
@@ -466,14 +475,17 @@ func clear_point(p: Vector3) -> bool:
 		if rect.has_point(Vector2(p.x,p.z)): return false
 	return true
 func slide_step(p: Vector3, delta: Vector3, mover: Node3D=null) -> Vector3:
-	var x := Vector3(clampf(p.x+delta.x,-10,10),0,p.z)
+	var limit_x := 15.5 if room==0 else 10.0
+	var min_z := -14.0 if room==0 else -7.0
+	var max_z := 14.0 if room==0 else 7.0
+	var x := Vector3(clampf(p.x+delta.x,-limit_x,limit_x),0,p.z)
 	if clear_point(x) and clear_character(x,mover): p=x
-	var z := Vector3(p.x,0,clampf(p.z+delta.z,-7,7))
+	var z := Vector3(p.x,0,clampf(p.z+delta.z,min_z,max_z))
 	if clear_point(z) and clear_character(z,mover): p=z
 	return p
 func build_navigation():
 	var grid := AStarGrid2D.new()
-	grid.region=Rect2i(-20,-14,41,29)
+	grid.region=Rect2i(-32,-28,65,57)
 	grid.cell_size=Vector2(0.5,0.5)
 	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
@@ -522,35 +534,105 @@ func add_bench(p: Vector3):
 		box_mesh(p+Vector3(0,0.62,z),Vector3(2.5,0.13,0.25),Color("80503a"),world)
 	box_mesh(p+Vector3(0,1.03,-0.45),Vector3(2.5,0.42,0.12),Color("80503a"),world)
 func build_entrance():
-	# Geometry study of the approved entrance, not a finished art asset.
-	for x in range(-10,11,2):
-		for z in range(-7,8,2):
-			var shade := Color("a6acb4") if (x+z)%4==1 else Color("939da9")
-			box_mesh(Vector3(x,0.015,z),Vector3(1.96,0.04,1.96),shade,world)
-	for x in [-7.0,7.0]:
-		box_mesh(Vector3(x,2,-7.65),Vector3(5.4,3.25,0.14),Color("364d69"),world)
-		for j in range(3):
-			box_mesh(Vector3(x-1.7+j*1.7,2,-7.52),Vector3(1.48,2.85,0.08),Color("80abc9"),world)
-		box_mesh(Vector3(x,2,-7.41),Vector3(5.2,0.08,0.1),Color("333f50"),world)
-	for x in [-2.0,2.0]:
-		box_mesh(Vector3(x,1.8,-7.5),Vector3(0.23,3.6,0.48),Color("aeb6c4"),world)
-	add_door_leaves(Vector3(0,0,-6.8),Color("a92130"))
-	box_mesh(Vector3(0,0.07,-5.7),Vector3(3.8,0.09,1.5),Color("71303b"),world)
-	for x in [-9.0,-4.0,4.0,9.0]:
-		var lamp := box_mesh(Vector3(x,3.6,-7.25),Vector3(2.2,0.12,0.2),Color("ffd38b"),world)
-		var mat := lamp.material_override as StandardMaterial3D
-		mat.emission_enabled=true
-		mat.emission=Color("ffd38b")
+	# Approved entrance layout, based on the user's photos.
+	box_mesh(Vector3(0,-0.12,3),Vector3(34,0.24,32),Color("d9e2ec"),world)
+	box_mesh(Vector3(0,0.015,12),Vector3(34,0.05,4.2),Color("596575"),world)
+	# Blue facade, glazed doors and windows.
+	box_mesh(Vector3(0,3.7,-8.6),Vector3(28,7.4,0.7),Color("15558e"),world)
+	for x in [-10.0,-7.0,7.0,10.0]:
+		box_mesh(Vector3(x,3.6,-8.12),Vector3(2.6,4.9,0.12),Color("8fb9d0"),world)
+		box_mesh(Vector3(x,3.6,-8.02),Vector3(0.10,4.9,0.08),Color("536f88"),world)
+	for x in [-1.25,1.25]:
+		box_mesh(Vector3(x,2.15,-8.0),Vector3(2.25,4.1,0.18),Color("183b5b"),world)
+		box_mesh(Vector3(x,2.15,-7.88),Vector3(1.95,3.8,0.04),Color("8bb5cc"),world)
+		box_mesh(Vector3(x+0.78,1.55,-7.78),Vector3(0.08,0.52,0.06),Color("f1e4c8"),world)
+	# Official emblem on the facade.
+	var emblem := Sprite3D.new()
+	emblem.texture = preload("res://interpolyaris_official_logo.jpg")
+	emblem.pixel_size = 0.012
+	emblem.position = Vector3(-3.9,5.35,-8.0)
+	world.add_child(emblem)
+	screen_text("НПП ИНТЕРПОЛЯРИС",Vector3(1.7,5.35,-8.0),34)
+	# Curved canopy assembled from arch segments, red ribs and snow cap.
+	for i in range(9):
+		var x := -9.0+float(i)*2.25
+		var arch_y := 6.55+0.62*(1.0-pow(abs(x)/10.0,2.0))
+		box_mesh(Vector3(x,arch_y,-3.45),Vector3(2.32,0.34,10.1),Color("182635"),world)
+		box_mesh(Vector3(x,arch_y+0.20,-3.45),Vector3(2.32,0.16,10.2),Color("aeb9c4"),world)
+	for z in [-7.3,-5.1,-2.9,-0.7]:
+		box_mesh(Vector3(0,6.45,z),Vector3(19.2,0.16,0.20),Color("873f48"),world)
+	for x in [-9.2,9.2]:
+		box_mesh(Vector3(x,3.25,-3.4),Vector3(0.22,6.5,0.22),Color("8d9ba8"),world)
+	# Warm ceiling lights and snowflakes.
+	for x in [-6.0,-2.0,2.0,6.0]:
+		var lamp := box_mesh(Vector3(x,5.95,-3.2),Vector3(1.0,0.10,0.35),Color("ffe0a2"),world)
+		var lm := lamp.material_override as StandardMaterial3D
+		lm.emission_enabled=true
+		lm.emission=Color("ffe0a2")
 		var light := OmniLight3D.new()
 		world.add_child(light)
-		light.position=Vector3(x,3.2,-6.8)
+		light.position=Vector3(x,5.45,-3.2)
 		light.light_color=Color("ffd6a2")
-		light.light_energy=0.65
-		light.omni_range=6
-	for i in range(14):
-		var x := -9.5+float(i)*1.45
-		sphere(Vector3(x,3.75,-7.05),0.10,Color("ffd38b") if i%2==0 else Color("c73945"),world)
-	sign3d("НПП ИнтерПолярис",Vector3(0,4.1,-7.35),world)
+		light.light_energy=0.8
+		light.omni_range=7.0
+	for x in [-5.0,0.0,5.0]: screen_text("❄",Vector3(x,5.55,-4.8),42)
+	# Main wide staircase with dark anti-slip nosings and metal rails.
+	for i in range(11):
+		var z := 2.7-float(i)*0.72
+		var y := 0.16+float(i)*0.17
+		box_mesh(Vector3(0,y,z),Vector3(11.4,0.32,0.76),Color("c5ccd5"),world)
+		box_mesh(Vector3(0,y+0.17,z+0.34),Vector3(11.4,0.035,0.07),Color("424f5d"),world)
+	for x in [-5.9,5.9]:
+		for i in range(7):
+			var z := 1.5-float(i)*0.82
+			var y := 0.65+float(i)*0.24
+			box_mesh(Vector3(x,y,z),Vector3(0.10,0.95,0.10),Color("687a8b"),world)
+		var rail := box_mesh(Vector3(x,1.75,-1.0),Vector3(0.10,0.10,6.4),Color("687a8b"),world)
+		rail.rotation.x=-0.16
+	# Left raised smoking/rest platform: retaining wall, railing and benches.
+	box_mesh(Vector3(-10.2,0.58,-3.0),Vector3(6.6,1.16,7.0),Color("164e83"),world)
+	box_mesh(Vector3(-10.2,1.20,-3.0),Vector3(6.5,0.12,6.9),Color("c8d0d8"),world)
+	for x in [-13.35,-7.05]:
+		for z in [-6.2,-3.0,0.0]: box_mesh(Vector3(x,2.0,z),Vector3(0.09,1.55,0.09),Color("7b8d9c"),world)
+		box_mesh(Vector3(x,2.72,-3.0),Vector3(0.08,0.08,6.5),Color("8798a6"),world)
+	for z in [-6.2,0.0]: box_mesh(Vector3(-10.2,2.72,z),Vector3(6.3,0.08,0.08),Color("8798a6"),world)
+	for x in [-12.2,-9.2]: add_bench(Vector3(x,1.28,-3.1))
+	screen_text("2027",Vector3(-10.2,2.25,-6.62),58)
+	# Simple geometry placeholders only; approved mascot models come later.
+	var phone_user := add_block_mascot(Vector3(-11.8,1.35,-1.5),"Телефон",Color("b92531"))
+	box_mesh(phone_user.position+Vector3(0.48,1.30,0.08),Vector3(0.18,0.30,0.06),Color("202b3c"),world)
+	var talk_user := add_block_mascot(Vector3(-9.0,1.35,-4.5),"Разговор",Color("a92b36"))
+	box_mesh(talk_user.position+Vector3(0.45,1.45,0),Vector3(0.12,0.22,0.10),Color("d6dbe0"),world)
+	var smoke_user := add_block_mascot(Vector3(-11.0,1.35,-4.8),"Пауза",Color("bd303a"))
+	var cig := box_mesh(smoke_user.position+Vector3(0.45,1.2,0.1),Vector3(0.26,0.035,0.035),Color("f0eee7"),world)
+	# Large lit spruce on the RIGHT. No tree on the left.
+	add_large_tree(Vector3(12.0,0,-2.2),true)
+	# Red bins by the lower steps.
+	for x in [-6.7,6.7]:
+		box_mesh(Vector3(x,0.52,2.0),Vector3(0.68,1.04,0.68),Color("b72d38"),world)
+	# Cars at both edges face the player.
+	add_entry_car(Vector3(-13.0,0,7.2),Color("e5e9ed"))
+	add_entry_car(Vector3(13.0,0,7.2),Color("dfe4ea"))
+	box_mesh(Vector3(-10.7,3.6,-8.02),Vector3(3.3,0.65,0.16),Color("b52c39"),world)
+	screen_text("ПЕРВОМАЙСКАЯ 2",Vector3(-10.7,3.62,-7.88),18)
+func add_entry_car(p: Vector3, paint: Color):
+	box_mesh(p+Vector3(0,0.72,0),Vector3(4.0,0.95,2.25),paint,world)
+	box_mesh(p+Vector3(0,1.36,-0.08),Vector3(2.35,0.78,1.75),Color("34495b"),world)
+	box_mesh(p+Vector3(0,0.72,1.14),Vector3(1.0,0.35,0.06),Color("29323b"),world)
+	for x in [-1.38,1.38]:
+		box_mesh(p+Vector3(x,0.93,1.17),Vector3(0.55,0.28,0.08),Color("ffe5a7"),world)
+		for z in [-0.85,0.85]:
+			var wheel := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius=0.38
+			cyl.bottom_radius=0.38
+			cyl.height=0.20
+			wheel.mesh=cyl
+			var wm := StandardMaterial3D.new()
+			wm.albedo_color=Color("20252b")
+			wheel.material_override=wm
+			world.add_child(wheel)
+			wheel.position=p+Vector3(x,0.38,z)
 
 func make_door(p: Vector3, title: String):
 	var frame := Color("a92130")
