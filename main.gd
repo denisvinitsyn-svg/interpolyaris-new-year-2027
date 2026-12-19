@@ -87,7 +87,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.14"
+	version_label.text = "Техническая версия 0.15"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -100,35 +100,55 @@ func _ready():
 	route = Label.new()
 	route.position = Vector2(20,655)
 	canvas.add_child(route)
-	# Approved illustrated title screen with live input controls over the artwork.
+	# Approved artwork and responsive live controls.
 	var title_bg := TextureRect.new()
-	title_bg.texture = load("res://title_screen.webp")
-	title_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title_bg.texture = preload("res://title_screen.png")
 	title_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	title_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	title_bg.stretch_mode = TextureRect.STRETCH_SCALE
 	canvas.add_child(title_bg)
+	title_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var title_overlay := Control.new()
+	canvas.add_child(title_overlay)
+	title_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu = VBoxContainer.new()
-	menu.set_anchors_preset(Control.PRESET_CENTER)
-	menu.position = Vector2(-220,145)
-	menu.size = Vector2(440,130)
-	menu.add_theme_constant_override("separation",12)
-	canvas.add_child(menu)
+	title_overlay.add_child(menu)
+	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var field := LineEdit.new()
+	title_overlay.add_child(field)
+	field.set_anchor(SIDE_LEFT,0.368)
+	field.set_anchor(SIDE_RIGHT,0.615)
+	field.set_anchor(SIDE_TOP,0.705)
+	field.set_anchor(SIDE_BOTTOM,0.755)
 	field.placeholder_text = "Имя и фамилия"
-	field.custom_minimum_size = Vector2(440,58)
-	field.add_theme_font_size_override("font_size",24)
 	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	menu.add_child(field)
+	field.add_theme_font_size_override("font_size",24)
+	field.add_theme_color_override("font_color",Color("202b4a"))
+	field.add_theme_color_override("font_placeholder_color",Color("59647a"))
+	var field_style := StyleBoxFlat.new()
+	field_style.bg_color = Color("e6e9fa")
+	field_style.set_corner_radius_all(10)
+	field.add_theme_stylebox_override("normal",field_style)
 	var button := Button.new()
-	button.text = "НАЧАТЬ ИГРУ"
-	button.custom_minimum_size = Vector2(440,62)
-	button.add_theme_font_size_override("font_size",25)
-	menu.add_child(button)
+	title_overlay.add_child(button)
+	button.set_anchor(SIDE_LEFT,0.355)
+	button.set_anchor(SIDE_RIGHT,0.628)
+	button.set_anchor(SIDE_TOP,0.80)
+	button.set_anchor(SIDE_BOTTOM,0.90)
+	button.flat = true
+	button.tooltip_text = "Начать игру"
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("pressed",StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+	field.text_submitted.connect(func(_value): button.pressed.emit())
 	button.pressed.connect(func():
 		if field.text.strip_edges().is_empty(): return
 		player_name = field.text.strip_edges()
 		started = true
 		title_bg.hide()
+		title_overlay.hide()
 		menu.hide()
 		load_room(0)
 		speech.text = "Внимание, сотрудники ИнтерПоляриса! Новый год отменяется!"
