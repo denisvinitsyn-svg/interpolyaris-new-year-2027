@@ -316,7 +316,7 @@ func load_room(index: int):
 			if previous==1:
 				player.position=Vector3(0,0,-5.0)
 				target=player.position
-			sign3d(ROOMS[1],Vector3(0,3.0,-6.9),world)
+			# The entrance facade already carries its own company signage; no floating room label here.
 		elif room==1:
 			door_entry=Vector3(0,0,6.8)
 			door_exit=Vector3(8.7,0,-6.8)
@@ -640,6 +640,7 @@ func add_entry_car(p: Vector3, paint: Color):
 			cyl.bottom_radius=0.38
 			cyl.height=0.20
 			wheel.mesh=cyl
+			wheel.rotation.z=PI/2
 			var wm := StandardMaterial3D.new()
 			wm.albedo_color=Color("20252b")
 			wheel.material_override=wm
