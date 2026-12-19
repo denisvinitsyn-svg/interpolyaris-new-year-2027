@@ -54,6 +54,8 @@ var patrol_index := 0
 var visible_to_cleaner := false
 var effects: Array[MeshInstance3D] = []
 var robot_joints: Array[Node3D] = []
+var mouse_walk := false
+var repath_timer := 0.0
 func _ready():
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -84,7 +86,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.9"
+	version_label.text = "Техническая версия 0.10"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -258,27 +260,34 @@ func load_room(index: int):
 	update_hud()
 func update_hud():
 	hud.text="Игрок: %s | %s | Снежки: %d / 50 | Запас: %d | Жизни: %d | Очки: %d\nБОСС.ИИгорь: %d%% | Точные попадания: %d" % [player_name,ROOMS[room],collected.size(),ammo.size(),hp,score,boss_hp,hits]
-	route.text="Локация %d / 8: %s | ЛКМ — идти, ПКМ — снежок" % [room+1,ROOMS[room]]
+	route.text="Локация %d / 8: %s | Удерживайте ЛКМ — идти, ПКМ — снежок" % [room+1,ROOMS[room]]
 func _unhandled_input(event):
 	if not started or finished: return
-	if event is InputEventMouseButton and event.pressed:
-		var origin := camera.project_ray_origin(event.position)
-		var direction := camera.project_ray_normal(event.position)
+	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_LEFT:
-			var p = Plane(Vector3.UP,0).intersects_ray(origin,direction)
-			if p!=null:
-				target=Vector3(clampf(p.x,-10,10),0,clampf(p.z,-7,7))
-				if room<6:
-					if camera.unproject_position(door_exit+Vector3(0,1.4,0)).distance_to(event.position)<45: target=door_exit
-					elif room>0 and camera.unproject_position(door_entry+Vector3(0,1.4,0)).distance_to(event.position)<45: target=door_entry
-				waypoints=make_path(player.position,target)
-		elif event.button_index==MOUSE_BUTTON_RIGHT:
+			mouse_walk=event.pressed
+			repath_timer=0.0
+			if not mouse_walk: waypoints.clear()
+		elif event.button_index==MOUSE_BUTTON_RIGHT and event.pressed:
 			if ammo.is_empty():
 				speech.text="Нет снежков — соберите их."
 				return
 			if throw_delay>0: return
 			throw_delay=0.25
-			launch_snowball(origin,direction)
+			launch_snowball(camera.project_ray_origin(event.position),camera.project_ray_normal(event.position))
+
+func follow_cursor():
+	var cursor := get_viewport().get_mouse_position()
+	var p = Plane(Vector3.UP,0).intersects_ray(camera.project_ray_origin(cursor),camera.project_ray_normal(cursor))
+	if p==null: return
+	target=Vector3(clampf(p.x,-10,10),0,clampf(p.z,-7,7))
+	if room<6:
+		if camera.unproject_position(door_exit+Vector3(0,1.4,0)).distance_to(cursor)<45: target=door_exit
+		elif room>0 and camera.unproject_position(door_entry+Vector3(0,1.4,0)).distance_to(cursor)<45: target=door_entry
+	if not clear_point(target):
+		waypoints.clear()
+		return
+	waypoints=make_path(player.position,target)
 
 func _process(dt):
 	if not started or finished: return
@@ -287,6 +296,14 @@ func _process(dt):
 	throw_delay=maxf(0,throw_delay-dt)
 	stunned=maxf(0,stunned-dt)
 	cooldown=maxf(0,cooldown-dt)
+	if mouse_walk and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		mouse_walk=false
+		waypoints.clear()
+	if mouse_walk:
+		repath_timer-=dt
+		if repath_timer<=0.0:
+			repath_timer=0.10
+			follow_cursor()
 	var previous_position := player.position
 	var direction := Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),0,float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	if direction.length()>0:
@@ -689,10 +706,9 @@ func build_machine_shop():
 func add_mop():
 	mop=Node3D.new()
 	cleaner.add_child(mop)
-	mop.position=Vector3(0.55,0,0.15)
-	var handle := box_mesh(Vector3(0,0.95,0),Vector3(0.065,1.9,0.065),Color("b38c5c"),mop)
-	handle.rotation.z=-0.16
-	box_mesh(Vector3(0.15,0.06,0),Vector3(0.58,0.12,0.24),Color("aabcc6"),mop)
+	mop.position=Vector3(0,0,0.65)
+	box_mesh(Vector3(0,0.95,0),Vector3(0.065,1.9,0.065),Color("b38c5c"),mop)
+	box_mesh(Vector3(0,0.06,0),Vector3(0.65,0.12,0.28),Color("aabcc6"),mop)
 
 func can_see_player() -> bool:
 	var a := Vector2(cleaner.position.x,cleaner.position.z)
@@ -721,6 +737,14 @@ func update_cleaner(dt: float):
 		destination=patrol[patrol_index]
 		if cleaner.position.distance_to(destination)<0.6:
 			patrol_index=(patrol_index+1)%patrol.size()
+		var nearest := 100.0
+		for mark in footprints:
+			if not is_instance_valid(mark): continue
+			var point := Vector3(mark.position.x,0,mark.position.z)
+			var distance := cleaner.position.distance_to(point)
+			if distance<nearest and clear_point(point):
+				nearest=distance
+				destination=point
 	var path := make_path(cleaner.position,destination)
 	var previous := cleaner.position
 	if not path.is_empty():
@@ -730,9 +754,24 @@ func update_cleaner(dt: float):
 	if motion.length()>0.001:
 		cleaner.rotation.y=lerp_angle(cleaner.rotation.y,atan2(motion.x,motion.z),minf(dt*8.0,1.0))
 	if is_instance_valid(mop):
-		mop.rotation.x=sin(elapsed*6.0)*0.22
+		if visible_to_cleaner:
+			mop.position.y=lerpf(mop.position.y,0.8,minf(dt*8.0,1.0))
+			mop.rotation.x=sin(elapsed*11.0)*0.75
+			mop.rotation.z=sin(elapsed*10.0)*0.5
+		else:
+			mop.position.y=lerpf(mop.position.y,0.0,minf(dt*8.0,1.0))
+			mop.rotation.x=0.0
+			mop.rotation.z=0.0
+			mop.position.x=sin(elapsed*5.0)*0.28
+			if search_time<=0.0:
+				var head := mop.global_position
+				for i in range(footprints.size()-1,-1,-1):
+					var mark: Node3D=footprints[i]
+					if is_instance_valid(mark) and Vector2(head.x-mark.position.x,head.z-mark.position.z).length()<0.85:
+						mark.queue_free()
+						footprints.remove_at(i)
 	if room<6:
-		route.text="%s: %d / %d | %s | ЛКМ — идти, ПКМ — снежок" % [ROOMS[room],room_collected(room),COUNTS[room],"Вас заметили!" if visible_to_cleaner else "Вне поля зрения уборщицы"]
+		route.text="%s: %d / %d | %s | Удерживайте ЛКМ — идти, ПКМ — снежок" % [ROOMS[room],room_collected(room),COUNTS[room],"Вас заметили!" if visible_to_cleaner else "Вне поля зрения уборщицы"]
 
 func update_workers(dt: float):
 	for entry in workers:
