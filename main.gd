@@ -119,17 +119,18 @@ func _ready():
 	title_overlay.add_child(field)
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
 	field.focus_mode = Control.FOCUS_ALL
-	field.placeholder_text = "Имя и фамилия"
+	field.placeholder_text = ""
 	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	field.add_theme_font_size_override("font_size",24)
-	field.add_theme_color_override("font_color",Color("202b4a"))
-	field.add_theme_color_override("font_placeholder_color",Color("59647a"))
-	var field_style := StyleBoxFlat.new()
-	field_style.bg_color = Color("e6e9fa")
-	field_style.set_corner_radius_all(12)
-	field_style.set_border_width_all(2)
-	field_style.border_color = Color("f5bd83")
-	field.add_theme_stylebox_override("normal",field_style)
+	field.add_theme_font_size_override("font_size",26)
+	field.add_theme_color_override("font_color",Color("28334b"))
+	field.add_theme_color_override("font_placeholder_color",Color("28334b"))
+	# Transparent control: the input is drawn directly over the existing name plate.
+	field.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	field.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+	field.add_theme_stylebox_override("read_only",StyleBoxEmpty.new())
+	field.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	field.position = Vector2(0,0)
+	field.size = Vector2(10,10)
 	var button := Button.new()
 	title_overlay.add_child(button)
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -157,15 +158,13 @@ func _ready():
 	field.grab_focus()
 func _layout_title_controls(field: LineEdit, button: Button):
 	var view_size := get_viewport().get_visible_rect().size
-	# The title artwork is stretched to the full viewport. These rectangles match
-	# the central name plate and the red start button in title_screen.png.
-	field.position = Vector2(view_size.x*0.365,view_size.y*0.715)
-	field.size = Vector2(view_size.x*0.27,view_size.y*0.082)
+	# Align live text to the original illustrated name plate and keep the red button hitbox over its artwork.
+	field.position = Vector2(view_size.x*0.355,view_size.y*0.705)
+	field.size = Vector2(view_size.x*0.29,view_size.y*0.085)
 	field.z_index = 20
 	button.position = Vector2(view_size.x*0.355,view_size.y*0.815)
 	button.size = Vector2(view_size.x*0.29,view_size.y*0.145)
 	button.z_index = 20
-
 func box_mesh(pos: Vector3, size: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -351,7 +350,7 @@ func follow_cursor():
 	var p = Plane(Vector3.UP,0).intersects_ray(camera.project_ray_origin(cursor),camera.project_ray_normal(cursor))
 	if p==null: return
 	target=Vector3(clampf(p.x,-10,10),0,clampf(p.z,-7,7))
-	if room<6:
+	if room<7:
 		if camera.unproject_position(door_exit+Vector3(0,1.4,0)).distance_to(cursor)<45: target=door_exit
 		elif room>0 and camera.unproject_position(door_entry+Vector3(0,1.4,0)).distance_to(cursor)<45: target=door_entry
 	if not clear_point(target):
@@ -392,7 +391,7 @@ func _process(dt):
 	camera.look_at(camera_focus+Vector3(0,0.35,0))
 	update_snowballs(dt)
 	if finished: return
-	if room<6:
+	if room<7:
 		for i in range(balls.size()-1,-1,-1):
 			var b: Dictionary=balls[i]
 			if player.position.distance_to(Vector3(b.node.position.x,0,b.node.position.z))<0.8:
@@ -604,7 +603,7 @@ func update_snowballs(dt: float):
 				if boss_hp==0:
 					finish_game(true)
 					return
-		elif room<6:
+		elif room<7:
 			for bot in bots:
 				var center := bot.position+Vector3(0,1,0)
 				var near := Geometry3D.get_closest_point_to_segment(center,old,m.position)
@@ -841,7 +840,7 @@ func update_cleaner(dt: float):
 					if is_instance_valid(mark) and Vector2(head.x-mark.position.x,head.z-mark.position.z).length()<0.85:
 						mark.queue_free()
 						footprints.remove_at(i)
-	if room<6:
+	if room<7:
 		route.text="%s: %d / %d | %s | Удерживайте ЛКМ — идти, ПКМ — снежок" % [ROOMS[room],room_collected(room),COUNTS[room],"Вас заметили!" if visible_to_cleaner else "Вне поля зрения уборщицы"]
 
 func update_workers(dt: float):
