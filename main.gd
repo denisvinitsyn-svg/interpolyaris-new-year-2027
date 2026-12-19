@@ -72,9 +72,9 @@ func _ready():
 	add_child(light)
 	camera = Camera3D.new()
 	add_child(camera)
-	camera.position = Vector3(0,10.5,20)
-	camera.fov = 52.0
-	camera.look_at(Vector3(0,1.0,0))
+	camera.position = Vector3(0,8.0,20)
+	camera.fov = 48.0
+	camera.look_at(Vector3(0,2.0,-0.5))
 	camera.current = true
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
@@ -91,14 +91,16 @@ func _ready():
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
-	hud.position = Vector2(20,15)
-	hud.add_theme_font_size_override("font_size",23)
+	hud.position = Vector2(24,18)
+	hud.add_theme_font_size_override("font_size",20)
 	canvas.add_child(hud)
 	speech = Label.new()
-	speech.position = Vector2(20,85)
+	speech.position = Vector2(24,62)
+	speech.add_theme_font_size_override("font_size",16)
 	canvas.add_child(speech)
 	route = Label.new()
-	route.position = Vector2(20,655)
+	route.position = Vector2(24,675)
+	route.add_theme_font_size_override("font_size",15)
 	canvas.add_child(route)
 	# Approved artwork. Live name field and button are placed over the artwork's own controls.
 	var title_bg := TextureRect.new()
@@ -312,9 +314,9 @@ func load_room(index: int):
 			var m := sphere(p,0.35,color,world)
 			balls.append({"id":id,"kind":kind,"node":m})
 		if room==0:
-			door_exit=Vector3(0,0,-6.8)
+			door_exit=Vector3(0,entrance_ground_height(Vector3(0,0,-6.8)),-6.8)
 			if previous==1:
-				player.position=Vector3(0,0,-5.0)
+				player.position=Vector3(0,entrance_ground_height(Vector3(0,0,-5.0)),-5.0)
 				target=player.position
 			# The entrance facade already carries its own company signage; no floating room label here.
 		elif room==1:
@@ -348,8 +350,19 @@ func load_room(index: int):
 	build_navigation()
 	update_hud()
 func update_hud():
-	hud.text="Игрок: %s | %s | Снежки: %d / 50 | Запас: %d | Жизни: %d | Очки: %d\nБОСС.ИИгорь: %d%% | Точные попадания: %d" % [player_name,ROOMS[room],collected.size(),ammo.size(),hp,score,boss_hp,hits]
-	route.text="Локация %d / 8: %s | Удерживайте ЛКМ — идти, ПКМ — снежок" % [room+1,ROOMS[room]]
+	if room < 2:
+		hud.text="Игрок: %s   •   %s" % [player_name,ROOMS[room]]
+		hud.add_theme_font_size_override("font_size",22)
+		speech.visible=false
+		route.visible=true
+		route.text="ЛКМ — идти   •   ПКМ — снежок"
+	else:
+		hud.text="Игрок: %s | %s | Снежки: %d / 50 | Жизни: %d | Очки: %d\nБОСС.ИИгорь: %d%% | Точные попадания: %d" % [player_name,ROOMS[room],collected.size(),hp,score,boss_hp,hits]
+		hud.add_theme_font_size_override("font_size",18)
+		speech.visible=true
+		route.visible=true
+		route.text="Локация %d / 8: %s | ЛКМ — идти, ПКМ — снежок" % [room+1,ROOMS[room]]
+
 func _unhandled_input(event):
 	if not started or finished: return
 	if event is InputEventMouseButton:
@@ -406,8 +419,8 @@ func _process(dt):
 	player.position.x=clampf(player.position.x,-15.5 if room==0 else -10.0,15.5 if room==0 else 10.0)
 	player.position.z=clampf(player.position.z,-14.0 if room==0 else -7.0,14.0 if room==0 else 7.0)
 	animate_motion(previous_position,dt)
-	var camera_focus := Vector3(player.position.x*0.12,1.0,player.position.z*0.08)
-	var camera_offset := Vector3(0,10.5,20.0) if room==0 else Vector3(0,8.5,15.0)
+	var camera_focus := Vector3(player.position.x*0.10,player.position.y+1.25,player.position.z*0.08)
+	var camera_offset := Vector3(0,7.8,20.0) if room==0 else Vector3(0,8.5,15.0)
 	camera.position=camera.position.lerp(camera_focus+camera_offset,minf(dt*3.0,1.0))
 	camera.look_at(camera_focus+Vector3(0,0.35,0))
 	update_snowballs(dt)
@@ -490,11 +503,33 @@ func slide_step(p: Vector3, delta: Vector3, mover: Node3D=null) -> Vector3:
 	var limit_x := 15.5 if room==0 else 10.0
 	var min_z := -14.0 if room==0 else -7.0
 	var max_z := 14.0 if room==0 else 7.0
-	var x := Vector3(clampf(p.x+delta.x,-limit_x,limit_x),0,p.z)
-	if clear_point(x) and clear_character(x,mover): p=x
-	var z := Vector3(p.x,0,clampf(p.z+delta.z,min_z,max_z))
-	if clear_point(z) and clear_character(z,mover): p=z
+	var candidate_x := Vector3(clampf(p.x+delta.x,-limit_x,limit_x),0,p.z)
+	if clear_point(candidate_x) and clear_character(candidate_x,mover):
+		p=candidate_x
+		p.y=entrance_ground_height(p)
+	var candidate_z := Vector3(p.x,0,clampf(p.z+delta.z,min_z,max_z))
+	if clear_point(candidate_z) and clear_character(candidate_z,mover):
+		p=candidate_z
+		p.y=entrance_ground_height(p)
 	return p
+func entrance_ground_height(p: Vector3) -> float:
+	if room != 0: return 0.0
+	# Main entrance staircase: 11 broad, low risers, aligned with the visible treads.
+	if absf(p.x) <= 5.75 and p.z <= 3.08 and p.z >= -4.84:
+		var step_index := clampi(int(floor((3.08-p.z)/0.72)),0,10)
+		return 0.12*float(step_index+1)
+	# Level landing directly in front of the double entrance doors.
+	if absf(p.x) <= 5.75 and p.z < -4.84 and p.z >= -7.85:
+		return 1.32
+	# Separate access stair to the raised smoking / rest platform on the left.
+	if p.x >= -7.95 and p.x <= -6.05 and p.z <= 2.25 and p.z >= 0.25:
+		var side_step := clampi(int(floor((2.25-p.z)/0.5)),0,3)
+		return 0.33*float(side_step+1)
+	# Raised platform is at the same level as the upper entrance landing.
+	if p.x >= -13.55 and p.x <= -6.85 and p.z >= -6.55 and p.z <= 0.55:
+		return 1.32
+	return 0.0
+
 func build_navigation():
 	var grid := AStarGrid2D.new()
 	grid.region=Rect2i(-32,-28,65,57)
@@ -546,87 +581,129 @@ func add_bench(p: Vector3):
 		box_mesh(p+Vector3(0,0.62,z),Vector3(2.5,0.13,0.25),Color("80503a"),world)
 	box_mesh(p+Vector3(0,1.03,-0.45),Vector3(2.5,0.42,0.12),Color("80503a"),world)
 func build_entrance():
-	# Approved entrance layout, based on the user's photos.
-	box_mesh(Vector3(0,-0.12,3),Vector3(34,0.24,32),Color("d9e2ec"),world)
-	box_mesh(Vector3(0,0.015,12),Vector3(34,0.05,4.2),Color("596575"),world)
-	# Blue facade, glazed doors and windows.
-	box_mesh(Vector3(0,3.7,-8.6),Vector3(28,7.4,0.7),Color("15558e"),world)
-	for x in [-10.0,-7.0,7.0,10.0]:
-		box_mesh(Vector3(x,3.6,-8.12),Vector3(2.6,4.9,0.12),Color("8fb9d0"),world)
-		box_mesh(Vector3(x,3.6,-8.02),Vector3(0.10,4.9,0.08),Color("536f88"),world)
-	for x in [-1.25,1.25]:
-		box_mesh(Vector3(x,2.15,-8.0),Vector3(2.25,4.1,0.18),Color("183b5b"),world)
-		box_mesh(Vector3(x,2.15,-7.88),Vector3(1.95,3.8,0.04),Color("8bb5cc"),world)
-		box_mesh(Vector3(x+0.78,1.55,-7.78),Vector3(0.08,0.52,0.06),Color("f1e4c8"),world)
-	# Official emblem on the facade.
+	# Main entrance recreated from the user's real photographs.
+	# Snow-covered forecourt remains at ground level.
+	box_mesh(Vector3(0,0.015,0),Vector3(34,0.05,32),Color("e4edf5"),world)
+	# Blue facade: one small window left of the doors, no side window bands.
+	box_mesh(Vector3(0,4.6,-8.6),Vector3(28,6.6,0.7),Color("15558e"),world)
+	box_mesh(Vector3(0,1.34,-8.22),Vector3(28,0.10,0.12),Color("aebdca"),world)
+	# Single small window visible to the left of the entrance in the source photo.
+	box_mesh(Vector3(-4.45,3.05,-8.15),Vector3(1.95,1.45,0.16),Color("536f88"),world)
+	box_mesh(Vector3(-4.45,3.05,-8.04),Vector3(1.72,1.22,0.05),Color("8fb9d0"),world)
+	box_mesh(Vector3(-4.45,3.05,-7.99),Vector3(0.07,1.22,0.04),Color("e2e8ee"),world)
+	box_mesh(Vector3(-4.45,3.05,-7.99),Vector3(1.72,0.07,0.04),Color("e2e8ee"),world)
+	# Double glass entrance, raised to meet the top landing.
+	for x in [-1.12,1.12]:
+		box_mesh(Vector3(x,2.67,-8.02),Vector3(2.05,2.70,0.18),Color("173b5b"),world)
+		box_mesh(Vector3(x,2.67,-7.90),Vector3(1.82,2.43,0.05),Color("86b4cc"),world)
+		box_mesh(Vector3(x+0.72,2.52,-7.82),Vector3(0.07,0.45,0.06),Color("f0e5d3"),world)
+	# Official company sign on the front canopy fascia.
+	box_mesh(Vector3(0,6.05,1.18),Vector3(11.8,1.05,0.34),Color("104b82"),world)
 	var emblem := Sprite3D.new()
 	emblem.texture = preload("res://interpolyaris_official_logo.jpg")
-	emblem.pixel_size = 0.012
-	emblem.position = Vector3(-3.9,5.35,-8.0)
+	emblem.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	emblem.pixel_size = 0.018
+	emblem.position = Vector3(-4.65,6.05,1.42)
 	world.add_child(emblem)
-	screen_text("НПП ИНТЕРПОЛЯРИС",Vector3(1.7,5.35,-8.0),34)
-	# Curved canopy assembled from arch segments, red ribs and snow cap.
+	front_sign("НПП ИНТЕРПОЛЯРИС",Vector3(1.0,6.05,1.48),38,Color("ffffff"))
+	# Address plate at the left side of the entrance.
+	box_mesh(Vector3(-10.9,4.15,-7.95),Vector3(3.2,0.72,0.14),Color("b52c39"),world)
+	front_sign("ПЕРВОМАЙСКАЯ 2",Vector3(-10.9,4.15,-7.82),20,Color("ffffff"))
+	# Broad curved canopy: separate tilted sections form a real arch, not a flat white slab.
 	for i in range(9):
 		var x := -9.0+float(i)*2.25
-		var arch_y := 6.55+0.62*(1.0-pow(abs(x)/10.0,2.0))
-		box_mesh(Vector3(x,arch_y,-3.45),Vector3(2.32,0.34,10.1),Color("182635"),world)
-		box_mesh(Vector3(x,arch_y+0.20,-3.45),Vector3(2.32,0.16,10.2),Color("aeb9c4"),world)
-	for z in [-7.3,-5.1,-2.9,-0.7]:
-		box_mesh(Vector3(0,6.45,z),Vector3(19.2,0.16,0.20),Color("873f48"),world)
-	for x in [-9.2,9.2]:
-		box_mesh(Vector3(x,3.25,-3.4),Vector3(0.22,6.5,0.22),Color("8d9ba8"),world)
-	# Warm ceiling lights and snowflakes.
-	for x in [-6.0,-2.0,2.0,6.0]:
-		var lamp := box_mesh(Vector3(x,5.95,-3.2),Vector3(1.0,0.10,0.35),Color("ffe0a2"),world)
+		var arch_y := 5.75+1.15*(1.0-pow(abs(x)/9.0,2.0))
+		var slope := atan(-2.30*x/81.0)
+		var underside := box_mesh(Vector3(x,arch_y,-3.15),Vector3(2.42,0.24,9.1),Color("172735"),world)
+		underside.rotation.z=slope
+		var snow_cap := box_mesh(Vector3(x,arch_y+0.17,-3.15),Vector3(2.42,0.18,9.2),Color("cbd7e2"),world)
+		snow_cap.rotation.z=slope
+		# Red curved ribs remain visible beneath the canopy.
+		for z in [-6.6,-4.5,-2.4,-0.3]:
+			var rib := box_mesh(Vector3(x,arch_y-0.18,z),Vector3(0.11,0.16,0.14),Color("873f48"),world)
+			rib.rotation.z=slope
+	# Canopy columns and warm underside lighting.
+	for x in [-8.8,8.8]:
+		box_mesh(Vector3(x,3.05,-1.35),Vector3(0.22,6.1,0.22),Color("8797a6"),world)
+	for x in [-5.5,-2.0,2.0,5.5]:
+		var lamp := box_mesh(Vector3(x,5.45,0.55),Vector3(1.15,0.12,0.42),Color("ffe0a2"),world)
 		var lm := lamp.material_override as StandardMaterial3D
 		lm.emission_enabled=true
 		lm.emission=Color("ffe0a2")
 		var light := OmniLight3D.new()
 		world.add_child(light)
-		light.position=Vector3(x,5.45,-3.2)
+		light.position=Vector3(x,5.15,0.45)
 		light.light_color=Color("ffd6a2")
-		light.light_energy=0.8
+		light.light_energy=0.9
 		light.omni_range=7.0
-	for x in [-5.0,0.0,5.0]: screen_text("❄",Vector3(x,5.55,-4.8),42)
-	# Main wide staircase with dark anti-slip nosings and metal rails.
+	# Main staircase: the player follows the actual risers and gains height step by step.
 	for i in range(11):
 		var z := 2.7-float(i)*0.72
-		var y := 0.16+float(i)*0.17
-		box_mesh(Vector3(0,y,z),Vector3(11.4,0.32,0.76),Color("c5ccd5"),world)
-		box_mesh(Vector3(0,y+0.17,z+0.34),Vector3(11.4,0.035,0.07),Color("424f5d"),world)
+		var top := 0.12*float(i+1)
+		box_mesh(Vector3(0,top-0.12,z),Vector3(11.4,0.24,0.76),Color("b9c4cf"),world)
+		box_mesh(Vector3(0,top-0.025,z+0.34),Vector3(11.4,0.045,0.07),Color("465767"),world)
+	# Upper landing flush with the entrance threshold.
+	box_mesh(Vector3(0,1.20,-6.25),Vector3(11.4,0.24,2.9),Color("b9c4cf"),world)
+	# Metal handrails on both sides of the main staircase.
 	for x in [-5.9,5.9]:
-		for i in range(7):
-			var z := 1.5-float(i)*0.82
-			var y := 0.65+float(i)*0.24
-			box_mesh(Vector3(x,y,z),Vector3(0.10,0.95,0.10),Color("687a8b"),world)
-		var rail := box_mesh(Vector3(x,1.75,-1.0),Vector3(0.10,0.10,6.4),Color("687a8b"),world)
-		rail.rotation.x=-0.16
-	# Left raised smoking/rest platform: retaining wall, railing and benches.
-	box_mesh(Vector3(-10.2,0.58,-3.0),Vector3(6.6,1.16,7.0),Color("164e83"),world)
-	box_mesh(Vector3(-10.2,1.20,-3.0),Vector3(6.5,0.12,6.9),Color("c8d0d8"),world)
-	for x in [-13.35,-7.05]:
-		for z in [-6.2,-3.0,0.0]: box_mesh(Vector3(x,2.0,z),Vector3(0.09,1.55,0.09),Color("7b8d9c"),world)
-		box_mesh(Vector3(x,2.72,-3.0),Vector3(0.08,0.08,6.5),Color("8798a6"),world)
-	for z in [-6.2,0.0]: box_mesh(Vector3(-10.2,2.72,z),Vector3(6.3,0.08,0.08),Color("8798a6"),world)
-	for x in [-12.2,-9.2]: add_bench(Vector3(x,1.28,-3.1))
-	screen_text("2027",Vector3(-10.2,2.25,-6.62),58)
-	# Simple geometry placeholders only; approved mascot models come later.
-	var phone_user := add_block_mascot(Vector3(-11.8,1.35,-1.5),"Телефон",Color("b92531"))
+		for i in range(11):
+			var z := 2.55-float(i)*0.72
+			var top := 0.12*float(i+1)
+			box_mesh(Vector3(x,top+0.46,z),Vector3(0.10,0.92,0.10),Color("718393"),world)
+		var rail := box_mesh(Vector3(x,1.48,-1.0),Vector3(0.10,0.10,8.1),Color("718393"),world)
+		rail.rotation.x=0.16
+	# Raised left-side rest / smoking platform with an open entrance, not a floating block.
+	box_mesh(Vector3(-10.2,1.20,-3.0),Vector3(6.6,0.24,7.0),Color("cbd4dd"),world)
+	box_mesh(Vector3(-10.2,0.66,-6.42),Vector3(6.6,1.32,0.24),Color("164e83"),world)
+	box_mesh(Vector3(-13.38,0.66,-3.0),Vector3(0.24,1.32,7.0),Color("164e83"),world)
+	box_mesh(Vector3(-7.02,0.66,-4.1),Vector3(0.24,1.32,4.8),Color("164e83"),world)
+	# Side access steps join the forecourt to the raised platform.
+	for i in range(4):
+		var top := 0.33*float(i+1)
+		var z := 2.0-float(i)*0.5
+		box_mesh(Vector3(-7.25,top-0.165,z),Vector3(1.55,0.33,0.56),Color("b9c4cf"),world)
+		box_mesh(Vector3(-7.25,top-0.025,z+0.25),Vector3(1.55,0.045,0.05),Color("465767"),world)
+	# Platform railing, deliberately left open at the stair connection.
+	for x in [-13.05,-7.42]:
+		for z in [-5.8,-3.2,-1.0]:
+			if x < -10.0 or z < -1.0:
+				box_mesh(Vector3(x,2.05,z),Vector3(0.09,1.45,0.09),Color("8798a6"),world)
+		box_mesh(Vector3(x,2.78,-3.5),Vector3(0.08,0.08,4.8),Color("8798a6"),world)
+	box_mesh(Vector3(-10.2,2.78,-5.85),Vector3(5.6,0.08,0.08),Color("8798a6"),world)
+	# Large 2027 numerals on the left, matching the real entrance photograph.
+	for x in [-11.55,-8.85]:
+		box_mesh(Vector3(x,1.35,0.72),Vector3(0.10,2.7,0.10),Color("aab5c0"),world)
+	front_sign("2027",Vector3(-10.2,2.85,0.88),72,Color("ffffff"))
+	# Benches and simple temporary geometry placeholders for the approved mascot characters.
+	add_bench(Vector3(-11.9,1.32,-3.1))
+	add_bench(Vector3(-8.9,1.32,-3.1))
+	var phone_user := add_block_mascot(Vector3(-11.8,1.32,-1.45),"Телефон",Color("b92531"))
 	box_mesh(phone_user.position+Vector3(0.48,1.30,0.08),Vector3(0.18,0.30,0.06),Color("202b3c"),world)
-	var talk_user := add_block_mascot(Vector3(-9.0,1.35,-4.5),"Разговор",Color("a92b36"))
+	var talk_user := add_block_mascot(Vector3(-9.0,1.32,-4.5),"Разговор",Color("a92b36"))
 	box_mesh(talk_user.position+Vector3(0.45,1.45,0),Vector3(0.12,0.22,0.10),Color("d6dbe0"),world)
-	var smoke_user := add_block_mascot(Vector3(-11.0,1.35,-4.8),"Пауза",Color("bd303a"))
-	var cig := box_mesh(smoke_user.position+Vector3(0.45,1.2,0.1),Vector3(0.26,0.035,0.035),Color("f0eee7"),world)
-	# Large lit spruce on the RIGHT. No tree on the left.
-	add_large_tree(Vector3(12.0,0,-2.2),true)
-	# Red bins by the lower steps.
+	var smoke_user := add_block_mascot(Vector3(-11.0,1.32,-4.8),"Пауза",Color("bd303a"))
+	box_mesh(smoke_user.position+Vector3(0.45,1.2,0.1),Vector3(0.26,0.035,0.035),Color("f0eee7"),world)
+	# Large illuminated spruce on the RIGHT of the canopy.
+	add_large_tree(Vector3(12.4,0,-2.2),true,1.18)
+	# Red bins at the foot of the stairs.
 	for x in [-6.7,6.7]:
 		box_mesh(Vector3(x,0.52,2.0),Vector3(0.68,1.04,0.68),Color("b72d38"),world)
-	# Cars at both edges face the player.
+	# Parked cars at the left and right edges, facing the player.
 	add_entry_car(Vector3(-13.0,0,7.2),Color("e5e9ed"))
 	add_entry_car(Vector3(13.0,0,7.2),Color("dfe4ea"))
-	box_mesh(Vector3(-10.7,3.6,-8.02),Vector3(3.3,0.65,0.16),Color("b52c39"),world)
-	screen_text("ПЕРВОМАЙСКАЯ 2",Vector3(-10.7,3.62,-7.88),18)
+func front_sign(value: String,p: Vector3,size: int,color: Color) -> Label3D:
+	var label := Label3D.new()
+	label.text=value
+	label.font_size=size
+	label.pixel_size=0.008
+	label.modulate=color
+	label.outline_size=8
+	label.outline_modulate=Color("17324c")
+	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	world.add_child(label)
+	label.position=p
+	return label
+
 func add_entry_car(p: Vector3, paint: Color):
 	box_mesh(p+Vector3(0,0.72,0),Vector3(4.0,0.95,2.25),paint,world)
 	box_mesh(p+Vector3(0,1.36,-0.08),Vector3(2.35,0.78,1.75),Color("34495b"),world)
@@ -1064,30 +1141,33 @@ func build_accounting_office():
 	add_bookcase(Vector3(-7.4,0,-3.0))
 	add_worker(Vector3(1.0,0,5.0),"Сотрудник бухгалтерии [макет]")
 
-func add_large_tree(p: Vector3, lit: bool):
-	furniture_block(p,Vector3(3.0,4.8,3.0))
-	box_mesh(p+Vector3(0,0.4,0),Vector3(0.45,0.8,0.45),Color("705039"),world)
-	for i in range(6):
+func add_large_tree(p: Vector3, lit: bool, scale_factor: float=1.0):
+	furniture_block(p,Vector3(3.8*scale_factor,7.2*scale_factor,3.8*scale_factor))
+	box_mesh(p+Vector3(0,0.45*scale_factor,0),Vector3(0.48*scale_factor,0.9*scale_factor,0.48*scale_factor),Color("705039"),world)
+	for i in range(7):
 		var m := MeshInstance3D.new()
 		var cone := CylinderMesh.new()
-		var radius := 1.65-float(i)*0.24
+		var radius := (2.05-float(i)*0.24)*scale_factor
 		cone.top_radius=0.02
 		cone.bottom_radius=radius
-		cone.height=1.6
+		cone.height=1.55*scale_factor
 		m.mesh=cone
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color=Color("225440")
 		m.material_override=mat
 		world.add_child(m)
-		m.position=p+Vector3(0,1.2+float(i)*0.65,0)
-		for j in range(9):
-			var angle := float(j)*TAU/9.0
-			var color := Color.from_hsv(float(j)/9.0,0.85,1.0) if lit else Color("d4c6ad")
-			var ornament := sphere(m.position+Vector3(cos(angle)*radius*0.8,-0.35,sin(angle)*radius*0.8),0.1,color,world)
+		m.position=p+Vector3(0,(0.95+float(i)*0.76)*scale_factor,0)
+		for j in range(11):
+			var angle := float(j)*TAU/11.0
+			var color := Color.from_hsv(float(j)/11.0,0.82,1.0) if lit else Color("d4c6ad")
+			var ornament := sphere(m.position+Vector3(cos(angle)*radius*0.82,-0.35*scale_factor,sin(angle)*radius*0.82),0.11*scale_factor,color,world)
 			var om := ornament.material_override as StandardMaterial3D
 			om.emission_enabled=lit
 			om.emission=color
-	sphere(p+Vector3(0,5.35,0),0.23,Color("e9b64e"),world)
+	var star := sphere(p+Vector3(0,7.1*scale_factor,0),0.25*scale_factor,Color("f4d36a"),world)
+	var star_mat := star.material_override as StandardMaterial3D
+	star_mat.emission_enabled=true
+	star_mat.emission=Color("ffda70")
 
 func add_room_trim():
 	for x in [-6.0,6.0]:
