@@ -112,6 +112,12 @@ func _ready():
 	canvas.add_child(title_overlay)
 	title_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_overlay.mouse_filter = Control.MOUSE_FILTER_PASS
+	var brand_logo := TextureRect.new()
+	brand_logo.texture = preload("res://interpolyaris_official_logo.jpg")
+	brand_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	brand_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	brand_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_overlay.add_child(brand_logo)
 	menu = VBoxContainer.new()
 	title_overlay.add_child(menu)
 	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -123,7 +129,7 @@ func _ready():
 	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	field.add_theme_font_size_override("font_size",28)
 	field.add_theme_color_override("font_color",Color("28334b"))
-	field.add_theme_color_override("font_placeholder_color",Color("28334b"))
+	field.add_theme_color_override("font_placeholder_color",Color("7c8496"))
 	# Transparent control: the input is drawn directly over the existing name plate.
 	field.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	field.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
@@ -153,10 +159,10 @@ func _ready():
 		speech.text = "Внимание, сотрудники ИнтерПоляриса! Новый год отменяется!"
 	button.pressed.connect(start_game)
 	field.text_submitted.connect(func(_value): start_game.call())
-	_layout_title_controls(field,button)
-	get_viewport().size_changed.connect(func(): _layout_title_controls(field,button))
+	_layout_title_controls(field,button,brand_logo)
+	get_viewport().size_changed.connect(func(): _layout_title_controls(field,button,brand_logo))
 	field.grab_focus()
-func _layout_title_controls(field: LineEdit, button: Button):
+func _layout_title_controls(field: LineEdit, button: Button, brand_logo: TextureRect):
 	var view_size := get_viewport().get_visible_rect().size
 	# Align live text to the original illustrated name plate and keep the red button hitbox over its artwork.
 	field.position = Vector2(view_size.x*0.315,view_size.y*0.675)
@@ -165,6 +171,9 @@ func _layout_title_controls(field: LineEdit, button: Button):
 	button.position = Vector2(view_size.x*0.31,view_size.y*0.795)
 	button.size = Vector2(view_size.x*0.38,view_size.y*0.135)
 	button.z_index = 20
+	brand_logo.position = Vector2(view_size.x*0.035,view_size.y*0.045)
+	brand_logo.size = Vector2(minf(view_size.x,view_size.y)*0.095,minf(view_size.x,view_size.y)*0.095)
+	brand_logo.z_index = 18
 func box_mesh(pos: Vector3, size: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -252,13 +261,15 @@ func load_room(index: int):
 	obstacles.clear()
 	waypoints.clear()
 	box_mesh(Vector3(0,-0.15,0),Vector3(34,0.3,32) if room==0 else Vector3(22,0.3,16),Color("d9e2ec") if room==0 else Color("777e89"),world)
-	if room==0 or room>=7:
+	if room==0:
+		pass
+	elif room>=7:
 		box_mesh(Vector3(0,2,-8),Vector3(22,4,0.3),Color("444c59"),world)
 	else:
 		box_mesh(Vector3(0,2,-8),Vector3(15,4,0.3),Color("444c59"),world)
 		box_mesh(Vector3(-10.5,2,-8),Vector3(1,4,0.3),Color("444c59"),world)
 		box_mesh(Vector3(10.5,2,-8),Vector3(1,4,0.3),Color("444c59"),world)
-	sign3d(ROOMS[room],Vector3(0,3.5,-7.7),world)
+	if room!=0: sign3d(ROOMS[room],Vector3(0,3.5,-7.7),world)
 	player = proxy(Vector3(0,0,5.2),"Интерполярик")
 	target = player.position
 	if room < 6:
@@ -277,8 +288,9 @@ func load_room(index: int):
 			cleaner = proxy(cleaner_start,"Уборщица [прокси]")
 			add_mop()
 			cleaner_active = room>=2
-		add_wall_monitor(Vector3(0,2.8,-7.45))
-		add_room_trim()
+		if room>=2:
+			add_wall_monitor(Vector3(0,2.8,-7.45))
+			add_room_trim()
 		for i in range(COUNTS[room]):
 			var id := str(room)+":"+str(i)
 			if collected.has(id): continue
