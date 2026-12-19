@@ -55,6 +55,7 @@ var visible_to_cleaner := false
 var effects: Array[MeshInstance3D] = []
 var robot_joints: Array[Node3D] = []
 var mouse_walk := false
+var cleaner_active := false
 var repath_timer := 0.0
 func _ready():
 	var env := WorldEnvironment.new()
@@ -181,6 +182,7 @@ func load_room(index: int):
 	search_time=0.0
 	patrol_index=0
 	visible_to_cleaner=false
+	cleaner_active=false
 	monitor_bars.clear()
 	monitor_money=null
 	door_leaves.clear()
@@ -216,9 +218,11 @@ func load_room(index: int):
 			build_assembly()
 		elif room==5 or room==6:
 			build_offices()
-		if room>=2:
-			cleaner = proxy(Vector3(9,0,6),"Уборщица [прокси]")
+		if room>=1:
+			var cleaner_start := Vector3(8.8,0,5.2) if room==1 else (Vector3(-9.5,0,-6.0) if room==2 and previous==1 else Vector3(9,0,6))
+			cleaner = proxy(cleaner_start,"Уборщица [прокси]")
 			add_mop()
+			cleaner_active = room>=2
 		add_wall_monitor(Vector3(0,2.8,-7.45))
 		add_room_trim()
 		for i in range(COUNTS[room]):
@@ -258,7 +262,7 @@ func load_room(index: int):
 			make_door(door_entry,ROOMS[room-1])
 			player.position=Vector3(-8.7,0,-4.8) if previous<room else Vector3(8.7,0,-4.8)
 			target=player.position
-		if is_instance_valid(cleaner):
+		if is_instance_valid(cleaner) and cleaner_active:
 			bots.append(cleaner)
 	elif room==7:
 		build_boss_office()
@@ -348,14 +352,14 @@ func _process(dt):
 				b.node.queue_free()
 				balls.remove_at(i)
 				update_hud()
-		if is_instance_valid(cleaner):
+		if is_instance_valid(cleaner) and cleaner_active:
 			update_cleaner(dt)
 		update_workers(dt)
 		for i in range(robot_joints.size()):
 			robot_joints[i].rotation.z=sin(elapsed*1.1+float(i))*0.28
 		for spark in effects:
 			spark.visible=sin(elapsed*19.0+spark.position.x*5.0)>0.0
-		if is_instance_valid(cleaner) and cleaner.position.distance_to(player.position)<1.02 and cooldown==0 and stunned<=0 and visible_to_cleaner:
+		if cleaner_active and is_instance_valid(cleaner) and cleaner.position.distance_to(player.position)<1.02 and cooldown==0 and stunned<=0 and visible_to_cleaner:
 			hp-=1
 			cooldown=5
 			cleaner.position=Vector3(9,0,6)
@@ -770,7 +774,7 @@ func update_cleaner(dt: float):
 	var motion := cleaner.position-previous
 	if motion.length()>0.001:
 		cleaner.rotation.y=lerp_angle(cleaner.rotation.y,atan2(motion.x,motion.z),minf(dt*8.0,1.0))
-	if is_instance_valid(mop):
+	if is_instance_valid(mop) and cleaner_active:
 		if visible_to_cleaner:
 			mop.position.y=lerpf(mop.position.y,0.8,minf(dt*8.0,1.0))
 			mop.rotation.x=sin(elapsed*11.0)*0.75
