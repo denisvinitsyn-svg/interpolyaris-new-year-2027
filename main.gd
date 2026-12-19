@@ -1,6 +1,6 @@
 extends Node3D
-const ROOMS = ["Главный вход НПП", "Лестница А", "ЦМО", "ЦС — Цех сборки", "Технологи", "Бухгалтерия", "Кабинет БОСС.ИИгорь", "Главная ёлка"]
-const COUNTS = [8,6,6,10,10,8,8]
+const ROOMS = ["Главный вход НПП", "Лестница А", "ЦМО", "ЦС — Цех сборки", "Офис технологов (F04)", "Бухгалтерия", "Кабинет БОСС.ИИгорь", "Главная ёлка"]
+const COUNTS = [10,6,6,10,10,8]
 const LINES = ["Кто согласовал новогодние каникулы?", "Мандарины в производственный план не входят!", "Первого января в восемь утра — совещание!", "Хорошее настроение? Не согласовано!", "Так-так... Кто-то решил обойти систему?"]
 var room := 0
 var player_name := ""
@@ -72,9 +72,9 @@ func _ready():
 	add_child(light)
 	camera = Camera3D.new()
 	add_child(camera)
-	camera.position = Vector3(0,12,15)
+	camera.position = Vector3(0,8.5,15)
 	camera.fov = 52.0
-	camera.look_at(Vector3.ZERO)
+	camera.look_at(Vector3(0,0.8,0))
 	camera.current = true
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
@@ -87,7 +87,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.15"
+	version_label.text = "Техническая версия 0.16"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -188,9 +188,17 @@ func proxy(pos: Vector3, label: String) -> Node3D:
 	var n := Node3D.new()
 	world.add_child(n)
 	n.position = pos
-	box_mesh(Vector3(0,0.65,0),Vector3(0.75,1.3,0.75),Color("929aa5"),n)
-	sphere(Vector3(0,1.55,0),0.38,Color("b4bbc4"),n)
-	sign3d(label,Vector3(0,2.25,0),n)
+	if label.begins_with("БОСС"):
+		box_mesh(Vector3(0,0.65,0),Vector3(0.75,1.3,0.75),Color("929aa5"),n)
+		sphere(Vector3(0,1.55,0),0.38,Color("b4bbc4"),n)
+		sign3d(label,Vector3(0,2.25,0),n)
+	else:
+		var mascot := Sprite3D.new()
+		mascot.texture = preload("res://interpolyaris_mascot.webp")
+		mascot.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		mascot.pixel_size = 0.022 if label.begins_with("Интерполярик") else 0.018
+		mascot.position = Vector3(0,0.78,0)
+		n.add_child(mascot)
 	return n
 func load_room(index: int):
 	var previous := room
@@ -226,25 +234,26 @@ func load_room(index: int):
 		box_mesh(Vector3(-10.5,2,-8),Vector3(1,4,0.3),Color("444c59"),world)
 		box_mesh(Vector3(10.5,2,-8),Vector3(1,4,0.3),Color("444c59"),world)
 	sign3d(ROOMS[room],Vector3(0,3.5,-7.7),world)
-	player = proxy(Vector3(-8,0,5),"Интерполярик [прокси]")
+	player = proxy(Vector3(0,0,5.2),"Интерполярик")
 	target = player.position
-	if room < 7:
+	if room < 6:
 		if room == 0:
 			add_planter(Vector3(-5,0,-0.5))
 			add_bench(Vector3(4,0,3.8))
 			add_planter(Vector3(2,0,-4))
 			build_entrance()
-			add_large_tree(Vector3(-7.2,0,-5.0),false)
+			add_large_tree(Vector3(-7.4,0,-1.6),true)
 			add_directory()
+			add_worker(Vector3(-4.2,0,2.5),"Сотрудник НПП")
+			add_worker(Vector3(2.4,0,1.2),"Сотрудник НПП")
+			add_worker(Vector3(5.2,0,-1.8),"Сотрудник НПП")
 		elif room==1:
-			build_entrance_hall()
-		elif room==2:
 			build_staircase()
-		elif room==3:
+		elif room==2:
 			build_machine_shop()
-		elif room==4:
+		elif room==3:
 			build_assembly()
-		elif room==5 or room==6:
+		elif room==4 or room==5:
 			build_offices()
 		if room>=1:
 			var cleaner_start := Vector3(8.8,0,5.2) if room==1 else (Vector3(-9.5,0,-6.0) if room==2 and previous==1 else Vector3(9,0,6))
@@ -257,13 +266,13 @@ func load_room(index: int):
 			var id := str(room)+":"+str(i)
 			if collected.has(id): continue
 			var kind := 1
-			if i==0 and room in [3,6]: kind=5
+			if i==0 and room in [2,5]: kind=5
 			elif i==1: kind=3
 			var p := Vector3(-8+float(i%5)*4,0.45,-2+floorf(float(i)/5.0)*3)
 			if room==1:
 				var lobby_spots := [Vector3(-7,0.45,2),Vector3(-3,0.45,-4),Vector3(5,0.45,-4),Vector3(7,0.45,2),Vector3(-8,0.45,-6),Vector3(1,0.45,4)]
 				p=lobby_spots[i]
-			elif room==3:
+			elif room==2:
 				var spots := [Vector3(-8,0.45,-2),Vector3(-3.5,0.45,-2),Vector3(1,0.45,-2),Vector3(5.5,0.45,-2),Vector3(8.5,0.45,-2),Vector3(-8,0.45,3),Vector3(-3.5,0.45,3),Vector3(1,0.45,3),Vector3(5.5,0.45,3),Vector3(8.5,0.45,3)]
 				p=spots[i]
 			p=reachable_pickup(p,i)
@@ -292,14 +301,14 @@ func load_room(index: int):
 			target=player.position
 		if is_instance_valid(cleaner) and cleaner_active:
 			bots.append(cleaner)
-	elif room==7:
+	elif room==6:
 		build_boss_office()
 		player.position=Vector3(0,0,6)
 		target=player.position
 		speech.text="Ну что, добрались до меня? Последнее испытание начинается!"
 	else:
 		build_entrance()
-		add_large_tree(Vector3(-7.2,0,-5.0),true)
+		add_large_tree(Vector3(0,0,-1.0),true)
 		player.position=Vector3(0,0,3)
 		target=player.position
 		speech.text="С Новым годом, ИнтерПолярис!"
@@ -308,7 +317,7 @@ func load_room(index: int):
 	update_hud()
 func update_hud():
 	hud.text="Игрок: %s | %s | Снежки: %d / 50 | Запас: %d | Жизни: %d | Очки: %d\nБОСС.ИИгорь: %d%% | Точные попадания: %d" % [player_name,ROOMS[room],collected.size(),ammo.size(),hp,score,boss_hp,hits]
-	route.text="Локация %d / 9: %s | Удерживайте ЛКМ — идти, ПКМ — снежок" % [room+1,ROOMS[room]]
+	route.text="Локация %d / 8: %s | Удерживайте ЛКМ — идти, ПКМ — снежок" % [room+1,ROOMS[room]]
 func _unhandled_input(event):
 	if not started or finished: return
 	if event is InputEventMouseButton:
@@ -329,7 +338,7 @@ func follow_cursor():
 	var p = Plane(Vector3.UP,0).intersects_ray(camera.project_ray_origin(cursor),camera.project_ray_normal(cursor))
 	if p==null: return
 	target=Vector3(clampf(p.x,-10,10),0,clampf(p.z,-7,7))
-	if room<7:
+	if room<6:
 		if camera.unproject_position(door_exit+Vector3(0,1.4,0)).distance_to(cursor)<45: target=door_exit
 		elif room>0 and camera.unproject_position(door_entry+Vector3(0,1.4,0)).distance_to(cursor)<45: target=door_entry
 	if not clear_point(target):
@@ -365,12 +374,12 @@ func _process(dt):
 	player.position.x=clampf(player.position.x,-10,10)
 	player.position.z=clampf(player.position.z,-7,7)
 	animate_motion(previous_position,dt)
-	var camera_focus := Vector3(player.position.x*0.35,0,player.position.z*0.25)
-	camera.position=camera.position.lerp(camera_focus+Vector3(0,12,15),minf(dt*4,1.0))
-	camera.look_at(camera_focus)
+	var camera_focus := Vector3(player.position.x*0.18,0.8,player.position.z*0.12)
+	camera.position=camera.position.lerp(camera_focus+Vector3(0,8.5,15),minf(dt*3.0,1.0))
+	camera.look_at(camera_focus+Vector3(0,0.35,0))
 	update_snowballs(dt)
 	if finished: return
-	if room<7:
+	if room<6:
 		for i in range(balls.size()-1,-1,-1):
 			var b: Dictionary=balls[i]
 			if player.position.distance_to(Vector3(b.node.position.x,0,b.node.position.z))<0.8:
@@ -400,13 +409,13 @@ func _process(dt):
 			speech.text="БОСС.ИИгорь: "+LINES[randi()%LINES.size()]
 			clock=0
 		if player.position.distance_to(door_exit)<0.45:
-			if room==3 and room_collected(3)<7:
+			if room==2 and room_collected(2)<7:
 				speech.text="ЦМО: соберите не менее 7 из 10 снежков, чтобы пройти дальше."
-			elif room==6 and ammo.is_empty():
+			elif room==5 and ammo.is_empty():
 				speech.text="Сначала соберите снежки!"
 			else: load_room(room+1)
 		elif room>0 and player.position.distance_to(door_entry)<0.45: load_room(room-1)
-	elif room==7:
+	elif room==6:
 		boss.position.x=sin(elapsed*1.7)*0.85
 		boss.position.y=-0.12-0.18*maxf(0.0,sin(elapsed*2.1))
 		boss_chair.position.x=boss.position.x
@@ -544,10 +553,10 @@ func launch_snowball(origin: Vector3, ray: Vector3):
 	var aim = Plane(Vector3.UP,0.8).intersects_ray(origin,ray)
 	var nearest := 1.1
 	var candidates: Array[Node3D]=[]
-	if room==7: candidates.append(boss)
+	if room==6: candidates.append(boss)
 	else: candidates.assign(bots)
 	for bot in candidates:
-		var center := bot.position+Vector3(0,2.1 if room==7 else 1.0,0)
+		var center := bot.position+Vector3(0,2.1 if room==6 else 1.0,0)
 		var d := ray.dot(center-origin)
 		var offset := origin+ray*d-center
 		if d>0 and offset.length()<nearest:
@@ -568,7 +577,7 @@ func update_snowballs(dt: float):
 		m.position+=Vector3(s.dir)*16*dt
 		s.ttl-=dt
 		var consumed: bool = float(s.ttl) <= 0.0
-		if room==7:
+		if room==6:
 			var center := boss.position+Vector3(0,1,0)
 			var near := Geometry3D.get_closest_point_to_segment(center,old,m.position)
 			var delta := near-center
@@ -582,7 +591,7 @@ func update_snowballs(dt: float):
 				if boss_hp==0:
 					finish_game(true)
 					return
-		elif room<7:
+		elif room<6:
 			for bot in bots:
 				var center := bot.position+Vector3(0,1,0)
 				var near := Geometry3D.get_closest_point_to_segment(center,old,m.position)
@@ -599,12 +608,12 @@ func update_snowballs(dt: float):
 						tween.tween_property(bot,"rotation:z",0.0,0.2)
 					break
 		if room!=6 and not clear_point(m.position) and m.position.y<1.6: consumed=true
-		if room==7 and m.position.y<1.25 and m.position.z>-4.2 and m.position.z<0.7 and absf(m.position.x)<(4.0 if m.position.z<-2.4 else 0.8): consumed=true
+		if room==6 and m.position.y<1.25 and m.position.z>-4.2 and m.position.z<0.7 and absf(m.position.x)<(4.0 if m.position.z<-2.4 else 0.8): consumed=true
 		if consumed:
 			m.queue_free()
 			snowshots.remove_at(i)
 			update_hud()
-	if room==7 and ammo.is_empty() and snowshots.is_empty() and boss_hp>0: finish_game(false)
+	if room==6 and ammo.is_empty() and snowshots.is_empty() and boss_hp>0: finish_game(false)
 
 func add_door_leaves(p: Vector3, color: Color):
 	for side in [-1.0,1.0]:
@@ -628,7 +637,7 @@ func animate_motion(previous: Vector3, dt: float):
 		for child in player.get_children():
 			if child is MeshInstance3D:
 				child.rotation.z=sin(walk_phase)*0.07
-		if room<7 and player.position.distance_to(last_step)>0.62:
+		if room<6 and player.position.distance_to(last_step)>0.62:
 			leave_footprint(movement.normalized())
 			last_step=player.position
 	else:
@@ -646,7 +655,7 @@ func leave_footprint(direction: Vector3):
 		old.queue_free()
 
 func clear_character(p: Vector3, mover: Node3D) -> bool:
-	if room>=7: return true
+	if room>=6: return true
 	for bot in bots:
 		if bot==mover: continue
 		if Vector2(p.x-bot.position.x,p.z-bot.position.z).length()<0.94: return false
@@ -819,7 +828,7 @@ func update_cleaner(dt: float):
 					if is_instance_valid(mark) and Vector2(head.x-mark.position.x,head.z-mark.position.z).length()<0.85:
 						mark.queue_free()
 						footprints.remove_at(i)
-	if room<7:
+	if room<6:
 		route.text="%s: %d / %d | %s | Удерживайте ЛКМ — идти, ПКМ — снежок" % [ROOMS[room],room_collected(room),COUNTS[room],"Вас заметили!" if visible_to_cleaner else "Вне поля зрения уборщицы"]
 
 func update_workers(dt: float):
@@ -827,9 +836,9 @@ func update_workers(dt: float):
 		var w: Node3D=entry.node
 		var base: Vector3=entry.base
 		var phase: float=entry.phase
-		var goal := base+Vector3(sin(elapsed*0.7+phase)*0.8,0,0.25*sin(elapsed+phase))
+		var goal := base+Vector3(sin(elapsed*0.42+phase)*2.0,0,cos(elapsed*0.32+phase)*0.85)
 		var previous := w.position
-		w.position=slide_step(w.position,w.position.move_toward(goal,0.9*dt)-w.position,w)
+		w.position=slide_step(w.position,w.position.move_toward(goal,1.25*dt)-w.position,w)
 		var motion := w.position-previous
 		if motion.length()>0.001:
 			w.rotation.y=lerp_angle(w.rotation.y,atan2(motion.x,motion.z),minf(dt*5.0,1.0))
@@ -893,9 +902,9 @@ func build_assembly():
 	add_cabinet(Vector3(5,0,3.7))
 	add_tool_cart(Vector3(7.7,0,0.5))
 func build_offices():
-	if room==5:
+	if room==4:
 		build_technologists_office()
-	elif room==6:
+	elif room==5:
 		build_accounting_office()
 
 func build_technologists_office():
