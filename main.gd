@@ -580,7 +580,7 @@ func add_bench(p: Vector3):
 func build_entrance():
 	# Main entrance recreated from the user's real photographs.
 	# Snow-covered forecourt remains at ground level.
-	box_mesh(Vector3(0,0.015,0),Vector3(34,0.05,32),Color("e4edf5"),world)
+	box_mesh(Vector3(0,0.015,0),Vector3(34,0.05,32),Color("d9e6f2"),world)
 	# Blue facade: one small window left of the doors, no side window bands.
 	box_mesh(Vector3(0,4.6,-8.6),Vector3(28,6.6,0.7),Color("15558e"),world)
 	box_mesh(Vector3(0,1.34,-8.22),Vector3(28,0.10,0.12),Color("aebdca"),world)
@@ -595,14 +595,14 @@ func build_entrance():
 		box_mesh(Vector3(x,2.67,-7.90),Vector3(1.82,2.43,0.05),Color("86b4cc"),world)
 		box_mesh(Vector3(x+0.72,2.52,-7.82),Vector3(0.07,0.45,0.06),Color("f0e5d3"),world)
 	# Official company sign on the front canopy fascia.
-	box_mesh(Vector3(0,6.05,1.18),Vector3(11.8,1.05,0.34),Color("104b82"),world)
+	box_mesh(Vector3(0,6.05,1.72),Vector3(11.8,1.05,0.34),Color("104b82"),world)
 	var emblem := Sprite3D.new()
 	emblem.texture = preload("res://interpolyaris_official_logo.jpg")
 	emblem.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	emblem.pixel_size = 0.018
-	emblem.position = Vector3(-4.65,6.05,1.42)
+	emblem.position = Vector3(-4.65,6.05,1.96)
 	world.add_child(emblem)
-	front_sign("НПП ИНТЕРПОЛЯРИС",Vector3(1.0,6.05,1.48),38,Color("ffffff"))
+	front_sign("НПП ИНТЕРПОЛЯРИС",Vector3(1.0,6.05,2.00),38,Color("ffffff"))
 	# Address plate at the left side of the entrance.
 	box_mesh(Vector3(-10.9,4.15,-7.95),Vector3(3.2,0.72,0.14),Color("b52c39"),world)
 	front_sign("ПЕРВОМАЙСКАЯ 2",Vector3(-10.9,4.15,-7.82),20,Color("ffffff"))
@@ -615,9 +615,7 @@ func build_entrance():
 		underside.rotation.z=slope
 		var snow_cap := box_mesh(Vector3(x,arch_y+0.15,-3.15),Vector3(1.60,0.16,9.24),Color("e4edf7"),world)
 		snow_cap.rotation.z=slope
-		# Curved front fascia segments give the canopy its characteristic deep blue arch.
-		var fascia := box_mesh(Vector3(x,arch_y-0.38,1.42),Vector3(1.60,0.78,0.26),Color("104b82"),world)
-		fascia.rotation.z=slope
+		# The blue company sign sits in front of the canopy edge as one continuous fascia.
 		for z in [-6.45,-4.35,-2.25,-0.15]:
 			var rib := box_mesh(Vector3(x,arch_y-0.22,z),Vector3(1.54,0.14,0.16),Color("a53a43"),world)
 			rib.rotation.z=slope
@@ -683,7 +681,7 @@ func build_entrance():
 	var smoke_user := add_block_mascot(Vector3(-11.0,1.32,-4.8),"Пауза",Color("bd303a"))
 	box_mesh(smoke_user.position+Vector3(0.45,1.2,0.1),Vector3(0.26,0.035,0.035),Color("f0eee7"),world)
 	# Large illuminated spruce on the RIGHT of the canopy.
-	add_large_tree(Vector3(12.25,0,-2.25),true,1.38)
+	add_large_tree(Vector3(12.15,0,-2.15),true,1.42)
 	# Red bins at the foot of the stairs.
 	for x in [-6.7,6.7]:
 		box_mesh(Vector3(x,0.52,2.0),Vector3(0.68,1.04,0.68),Color("b72d38"),world)
