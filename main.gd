@@ -61,52 +61,58 @@ func _ready():
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("253650")
+	env.environment.background_color = Color("0c2340")
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color("c8d9ff")
-	env.environment.ambient_light_energy = 0.8
+	env.environment.ambient_light_energy = 0.95
 	add_child(env)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-55,-35,0)
 	light.shadow_enabled = true
+	light.light_energy = 1.15
 	add_child(light)
 	camera = Camera3D.new()
 	add_child(camera)
-	camera.position = Vector3(0,8.0,20)
-	camera.fov = 48.0
-	camera.look_at(Vector3(0,2.0,-0.5))
+	camera.position = Vector3(0,9.2,22.0)
+	camera.fov = 44.0
+	camera.look_at(Vector3(0,2.5,-1.0))
 	camera.current = true
 	var canvas := CanvasLayer.new()
 	add_child(canvas)
 	var fullscreen := Button.new()
 	fullscreen.text = "На весь экран"
 	fullscreen.position = Vector2(1060,12)
+	fullscreen.visible = false
 	canvas.add_child(fullscreen)
 	fullscreen.pressed.connect(func():
 		var mode := DisplayServer.window_get_mode()
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.19"
+	version_label.text = "Техническая версия 0.20"
 	version_label.position = Vector2(1040,680)
+	version_label.visible = false
 	canvas.add_child(version_label)
 	hud = Label.new()
 	hud.position = Vector2(24,18)
 	hud.add_theme_font_size_override("font_size",20)
+	hud.visible = false
 	canvas.add_child(hud)
 	speech = Label.new()
 	speech.position = Vector2(24,62)
 	speech.add_theme_font_size_override("font_size",16)
+	speech.visible = false
 	canvas.add_child(speech)
 	route = Label.new()
 	route.position = Vector2(24,675)
 	route.add_theme_font_size_override("font_size",15)
+	route.visible = false
 	canvas.add_child(route)
-	# Approved artwork. Live name field and button are placed over the artwork's own controls.
+	# Exact approved registration artwork; interactive controls sit inside its printed field and button.
 	var title_bg := TextureRect.new()
 	title_bg.texture = preload("res://title_screen.png")
 	title_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	title_bg.stretch_mode = TextureRect.STRETCH_SCALE
+	title_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	title_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(title_bg)
 	title_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -114,31 +120,18 @@ func _ready():
 	canvas.add_child(title_overlay)
 	title_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_overlay.mouse_filter = Control.MOUSE_FILTER_PASS
-	var brand_logo := TextureRect.new()
-	brand_logo.texture = preload("res://interpolyaris_official_logo.jpg")
-	brand_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	brand_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	brand_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title_overlay.add_child(brand_logo)
-	menu = VBoxContainer.new()
-	title_overlay.add_child(menu)
-	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var field := LineEdit.new()
 	title_overlay.add_child(field)
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
 	field.focus_mode = Control.FOCUS_ALL
-	field.placeholder_text = "Имя и фамилия"
-	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	field.add_theme_font_size_override("font_size",28)
+	field.placeholder_text = "Введите имя и фамилию"
+	field.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	field.add_theme_font_size_override("font_size",22)
 	field.add_theme_color_override("font_color",Color("28334b"))
 	field.add_theme_color_override("font_placeholder_color",Color("7c8496"))
-	# Transparent control: the input is drawn directly over the existing name plate.
 	field.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 	field.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
 	field.add_theme_stylebox_override("read_only",StyleBoxEmpty.new())
-	field.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	field.position = Vector2(0,0)
-	field.size = Vector2(10,10)
 	var button := Button.new()
 	title_overlay.add_child(button)
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -151,31 +144,35 @@ func _ready():
 	button.add_theme_stylebox_override("pressed",StyleBoxEmpty.new())
 	button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
 	var start_game := func():
-		if started or field.text.strip_edges().is_empty(): return
+		if started: return
+		if field.text.strip_edges().is_empty():
+			field.placeholder_text = "Сначала введите имя и фамилию"
+			field.grab_focus()
+			return
 		player_name = field.text.strip_edges()
 		started = true
+		fullscreen.visible = true
+		version_label.visible = true
+		hud.visible = true
+		route.visible = true
 		title_bg.hide()
 		title_overlay.hide()
-		menu.hide()
 		load_room(0)
 		speech.text = "Внимание, сотрудники ИнтерПоляриса! Новый год отменяется!"
 	button.pressed.connect(start_game)
 	field.text_submitted.connect(func(_value): start_game.call())
-	_layout_title_controls(field,button,brand_logo)
-	get_viewport().size_changed.connect(func(): _layout_title_controls(field,button,brand_logo))
+	_layout_title_controls(field,button)
+	get_viewport().size_changed.connect(func(): _layout_title_controls(field,button))
 	field.grab_focus()
-func _layout_title_controls(field: LineEdit, button: Button, brand_logo: TextureRect):
+func _layout_title_controls(field: LineEdit, button: Button):
 	var view_size := get_viewport().get_visible_rect().size
-	# Align live text to the original illustrated name plate and keep the red button hitbox over its artwork.
-	field.position = Vector2(view_size.x*0.315,view_size.y*0.675)
-	field.size = Vector2(view_size.x*0.37,view_size.y*0.092)
+	# The name field is aligned with the actual illustrated input plate, after its user icon.
+	field.position = Vector2(view_size.x*0.392,view_size.y*0.675)
+	field.size = Vector2(view_size.x*0.245,view_size.y*0.082)
 	field.z_index = 20
-	button.position = Vector2(view_size.x*0.31,view_size.y*0.795)
-	button.size = Vector2(view_size.x*0.38,view_size.y*0.135)
+	button.position = Vector2(view_size.x*0.355,view_size.y*0.802)
+	button.size = Vector2(view_size.x*0.292,view_size.y*0.112)
 	button.z_index = 20
-	brand_logo.position = Vector2(view_size.x*0.035,view_size.y*0.045)
-	brand_logo.size = Vector2(minf(view_size.x,view_size.y)*0.095,minf(view_size.x,view_size.y)*0.095)
-	brand_logo.z_index = 18
 func box_mesh(pos: Vector3, size: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
@@ -420,7 +417,7 @@ func _process(dt):
 	player.position.z=clampf(player.position.z,-14.0 if room==0 else -7.0,14.0 if room==0 else 7.0)
 	animate_motion(previous_position,dt)
 	var camera_focus := Vector3(player.position.x*0.10,player.position.y+1.25,player.position.z*0.08)
-	var camera_offset := Vector3(0,7.8,20.0) if room==0 else Vector3(0,8.5,15.0)
+	var camera_offset := Vector3(0,9.2,22.0) if room==0 else Vector3(0,8.5,15.0)
 	camera.position=camera.position.lerp(camera_focus+camera_offset,minf(dt*3.0,1.0))
 	camera.look_at(camera_focus+Vector3(0,0.35,0))
 	update_snowballs(dt)
@@ -516,14 +513,14 @@ func entrance_ground_height(p: Vector3) -> float:
 	if room != 0: return 0.0
 	# Main entrance staircase: 11 broad, low risers, aligned with the visible treads.
 	if absf(p.x) <= 5.75 and p.z <= 3.08 and p.z >= -4.84:
-		var step_index := clampi(int(floor((3.08-p.z)/0.72)),0,10)
+		var step_index := clampi(ceili((3.08-p.z)/0.72)-1,0,10)
 		return 0.12*float(step_index+1)
 	# Level landing directly in front of the double entrance doors.
 	if absf(p.x) <= 5.75 and p.z < -4.84 and p.z >= -7.85:
 		return 1.32
 	# Separate access stair to the raised smoking / rest platform on the left.
 	if p.x >= -7.95 and p.x <= -6.05 and p.z <= 2.25 and p.z >= 0.25:
-		var side_step := clampi(int(floor((2.25-p.z)/0.5)),0,3)
+		var side_step := clampi(ceili((2.25-p.z)/0.5)-1,0,3)
 		return 0.33*float(side_step+1)
 	# Raised platform is at the same level as the upper entrance landing.
 	if p.x >= -13.55 and p.x <= -6.85 and p.z >= -6.55 and p.z <= 0.55:
@@ -609,18 +606,20 @@ func build_entrance():
 	# Address plate at the left side of the entrance.
 	box_mesh(Vector3(-10.9,4.15,-7.95),Vector3(3.2,0.72,0.14),Color("b52c39"),world)
 	front_sign("ПЕРВОМАЙСКАЯ 2",Vector3(-10.9,4.15,-7.82),20,Color("ffffff"))
-	# Broad curved canopy: separate tilted sections form a real arch, not a flat white slab.
-	for i in range(9):
-		var x := -9.0+float(i)*2.25
-		var arch_y := 5.75+1.15*(1.0-pow(abs(x)/9.0,2.0))
-		var slope := atan(-2.30*x/81.0)
-		var underside := box_mesh(Vector3(x,arch_y,-3.15),Vector3(2.42,0.24,9.1),Color("172735"),world)
+	# Wide arched canopy built from narrow curved segments, with a dark underside and red ribs.
+	for i in range(13):
+		var x := -9.0+float(i)*1.5
+		var arch_y := 5.70+1.28*(1.0-pow(abs(x)/9.0,2.0))
+		var slope := atan(-2.56*x/81.0)
+		var underside := box_mesh(Vector3(x,arch_y,-3.15),Vector3(1.58,0.22,9.15),Color("26303b"),world)
 		underside.rotation.z=slope
-		var snow_cap := box_mesh(Vector3(x,arch_y+0.17,-3.15),Vector3(2.42,0.18,9.2),Color("cbd7e2"),world)
+		var snow_cap := box_mesh(Vector3(x,arch_y+0.15,-3.15),Vector3(1.60,0.16,9.24),Color("e4edf7"),world)
 		snow_cap.rotation.z=slope
-		# Red curved ribs remain visible beneath the canopy.
-		for z in [-6.6,-4.5,-2.4,-0.3]:
-			var rib := box_mesh(Vector3(x,arch_y-0.18,z),Vector3(0.11,0.16,0.14),Color("873f48"),world)
+		# Curved front fascia segments give the canopy its characteristic deep blue arch.
+		var fascia := box_mesh(Vector3(x,arch_y-0.38,1.42),Vector3(1.60,0.78,0.26),Color("104b82"),world)
+		fascia.rotation.z=slope
+		for z in [-6.45,-4.35,-2.25,-0.15]:
+			var rib := box_mesh(Vector3(x,arch_y-0.22,z),Vector3(1.54,0.14,0.16),Color("a53a43"),world)
 			rib.rotation.z=slope
 	# Canopy columns and warm underside lighting.
 	for x in [-8.8,8.8]:
@@ -684,7 +683,7 @@ func build_entrance():
 	var smoke_user := add_block_mascot(Vector3(-11.0,1.32,-4.8),"Пауза",Color("bd303a"))
 	box_mesh(smoke_user.position+Vector3(0.45,1.2,0.1),Vector3(0.26,0.035,0.035),Color("f0eee7"),world)
 	# Large illuminated spruce on the RIGHT of the canopy.
-	add_large_tree(Vector3(12.4,0,-2.2),true,1.18)
+	add_large_tree(Vector3(12.25,0,-2.25),true,1.38)
 	# Red bins at the foot of the stairs.
 	for x in [-6.7,6.7]:
 		box_mesh(Vector3(x,0.52,2.0),Vector3(0.68,1.04,0.68),Color("b72d38"),world)
