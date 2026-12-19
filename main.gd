@@ -87,7 +87,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.12"
+	version_label.text = "Техническая версия 0.14"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -100,27 +100,35 @@ func _ready():
 	route = Label.new()
 	route.position = Vector2(20,655)
 	canvas.add_child(route)
+	# Approved illustrated title screen with live input controls over the artwork.
+	var title_bg := TextureRect.new()
+	title_bg.texture = load("res://title_screen.webp")
+	title_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	canvas.add_child(title_bg)
 	menu = VBoxContainer.new()
-	menu.position = Vector2(440,220)
-	menu.custom_minimum_size = Vector2(400,0)
+	menu.set_anchors_preset(Control.PRESET_CENTER)
+	menu.position = Vector2(-220,145)
+	menu.size = Vector2(440,130)
+	menu.add_theme_constant_override("separation",12)
 	canvas.add_child(menu)
-	var title := Label.new()
-	title.text = "СПАСЁМ НОВЫЙ ГОД!"
-	title.add_theme_font_size_override("font_size",30)
-	menu.add_child(title)
-	var note := Label.new()
-	note.text = "Технический тест • графика не утверждена"
-	menu.add_child(note)
 	var field := LineEdit.new()
 	field.placeholder_text = "Имя и фамилия"
+	field.custom_minimum_size = Vector2(440,58)
+	field.add_theme_font_size_override("font_size",24)
+	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(field)
 	var button := Button.new()
-	button.text = "Начать"
+	button.text = "НАЧАТЬ ИГРУ"
+	button.custom_minimum_size = Vector2(440,62)
+	button.add_theme_font_size_override("font_size",25)
 	menu.add_child(button)
 	button.pressed.connect(func():
 		if field.text.strip_edges().is_empty(): return
 		player_name = field.text.strip_edges()
 		started = true
+		title_bg.hide()
 		menu.hide()
 		load_room(0)
 		speech.text = "Внимание, сотрудники ИнтерПоляриса! Новый год отменяется!"
