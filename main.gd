@@ -86,7 +86,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.10"
+	version_label.text = "Техническая версия 0.11"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -844,18 +844,61 @@ func build_assembly():
 	add_cabinet(Vector3(5,0,3.7))
 	add_tool_cart(Vector3(7.7,0,0.5))
 func build_offices():
-	for x in [-5.3,4.7]:
-		var p := Vector3(x,0,-2.5)
-		add_workbench(p,room==5 and x<0)
-		box_mesh(p+Vector3(0,1.55,-0.35),Vector3(1.05,0.7,0.16),Color("263a4d"),world)
-		box_mesh(p+Vector3(0,1.15,0.1),Vector3(0.85,0.07,0.35),Color("32383f"),world)
-		for j in range(3):
-			box_mesh(p+Vector3(0.85,1.12+float(j)*0.055,0.25),Vector3(0.45,0.05,0.55),Color("e2e0d8"),world)
-		var title := "Технолог [прокси]" if room==4 else ("Главный бухгалтер [прокси]" if x<0 else "Бухгалтер [прокси]")
-		add_worker(p+Vector3(0,0,1.8),title)
-		add_bookcase(Vector3(x,0,3.4))
-		add_office_chair(p+Vector3(0,0,-1.45))
-		add_desk_lamp(p+Vector3(-0.95,1.1,0))
+	if room==4:
+		build_technologists_office()
+	elif room==5:
+		build_accounting_office()
+
+func build_technologists_office():
+	# Separate engineering layout: several workstations, technical drawing wall and component shelves.
+	for x in [-6.0,-1.0,4.0]:
+		var p := Vector3(x,0,-2.0)
+		add_workbench(p,true)
+		box_mesh(p+Vector3(0,1.55,-0.38),Vector3(1.35,0.82,0.12),Color("263a4d"),world)
+		box_mesh(p+Vector3(0,1.12,0.0),Vector3(0.9,0.07,0.42),Color("303840"),world)
+		for j in range(4):
+			box_mesh(p+Vector3(-0.9+float(j)*0.22,1.12,0.34),Vector3(0.18,0.035,0.24),Color("b8c5ce"),world)
+		add_worker(p+Vector3(0,0,1.85),"Инженер-технолог [макет]")
+		add_office_chair(p+Vector3(0,0,-1.35))
+		add_desk_lamp(p+Vector3(-1.35,1.1,0))
+		add_bookcase(Vector3(x,0,3.8))
+	# Drawing board with engineering sheets, deliberately unlike accounting furniture.
+	box_mesh(Vector3(0,1.9,-7.0),Vector3(5.2,2.8,0.16),Color("d9dfe1"),world)
+	for y in [1.0,1.8,2.6]:
+		box_mesh(Vector3(0,y,-6.88),Vector3(4.7,0.025,0.035),Color("6b8795"),world)
+	for x in [-1.6,0.0,1.6]:
+		box_mesh(Vector3(x,1.9,-6.86),Vector3(0.025,2.0,0.035),Color("6b8795"),world)
+	add_cabinet(Vector3(7.5,0,-1.5))
+	add_tool_cart(Vector3(-8.0,0,1.0))
+	add_worker(Vector3(0,0,4.8),"Инженер [макет]")
+
+func build_accounting_office():
+	# Separate accounting layout: reception counter, chief accountant's desk, filing cabinets and paper flow.
+	var chief := Vector3(-2.8,0,-2.4)
+	add_workbench(chief,true)
+	box_mesh(chief+Vector3(0,1.55,-0.38),Vector3(1.45,0.85,0.12),Color("263a4d"),world)
+	box_mesh(chief+Vector3(0,1.12,0.0),Vector3(0.92,0.07,0.4),Color("303840"),world)
+	for i in range(6):
+		box_mesh(chief+Vector3(-1.25+float(i%3)*0.35,1.13+float(i/3)*0.035,0.35),Vector3(0.28,0.035,0.38),Color("e5dfd1"),world)
+	add_worker(chief+Vector3(0,0,1.85),"Главный бухгалтер [женский персонаж — макет]")
+	add_office_chair(chief+Vector3(0,0,-1.35))
+	# Other accountants have their own desks, not a copy of the technologists' row.
+	for x in [3.4,6.6]:
+		var p := Vector3(x,0,0.2)
+		add_workbench(p,false)
+		box_mesh(p+Vector3(0,1.45,-0.35),Vector3(0.95,0.62,0.12),Color("263a4d"),world)
+		box_mesh(p+Vector3(0,1.12,0.05),Vector3(0.75,0.07,0.32),Color("303840"),world)
+		add_worker(p+Vector3(0,0,1.6),"Бухгалтер [макет]")
+		add_office_chair(p+Vector3(0,0,-1.2))
+		add_cabinet(p+Vector3(0,0,3.0))
+	# Printer and document shelves make this a finance/admin room, not an engineering room.
+	box_mesh(Vector3(-7.0,0.75,1.0),Vector3(1.4,1.5,1.0),Color("d8dce0"),world)
+	box_mesh(Vector3(-7.0,1.55,1.0),Vector3(1.15,0.12,0.82),Color("404b56"),world)
+	for i in range(5):
+		box_mesh(Vector3(-6.1+float(i)*0.42,0.15,4.5),Vector3(0.36,0.3,0.55),Color("d8d0c0"),world)
+	add_bookcase(Vector3(-7.4,0,-3.0))
+	add_worker(Vector3(1.0,0,5.0),"Сотрудник бухгалтерии [макет]")
+
 func add_large_tree(p: Vector3, lit: bool):
 	furniture_block(p,Vector3(3.0,4.8,3.0))
 	box_mesh(p+Vector3(0,0.4,0),Vector3(0.45,0.8,0.45),Color("705039"),world)
