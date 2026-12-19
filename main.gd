@@ -1,6 +1,6 @@
 extends Node3D
 const ROOMS = ["Главный вход НПП", "Лестница А", "ЦМО", "ЦС — Цех сборки", "Технологи", "Бухгалтерия", "Кабинет БОСС.ИИгорь", "Главная ёлка"]
-const COUNTS = [8,6,10,10,8,8]
+const COUNTS = [8,6,6,10,10,8,8]
 const LINES = ["Кто согласовал новогодние каникулы?", "Мандарины в производственный план не входят!", "Первого января в восемь утра — совещание!", "Хорошее настроение? Не согласовано!", "Так-так... Кто-то решил обойти систему?"]
 var room := 0
 var player_name := ""
@@ -86,7 +86,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.11"
+	version_label.text = "Техническая версия 0.12"
 	version_label.position = Vector2(1040,680)
 	canvas.add_child(version_label)
 	hud = Label.new()
@@ -189,7 +189,7 @@ func load_room(index: int):
 	obstacles.clear()
 	waypoints.clear()
 	box_mesh(Vector3(0,-0.15,0),Vector3(22,0.3,16),Color("777e89"),world)
-	if room==0 or room>=6:
+	if room==0 or room>=7:
 		box_mesh(Vector3(0,2,-8),Vector3(22,4,0.3),Color("444c59"),world)
 	else:
 		box_mesh(Vector3(0,2,-8),Vector3(15,4,0.3),Color("444c59"),world)
@@ -198,7 +198,7 @@ func load_room(index: int):
 	sign3d(ROOMS[room],Vector3(0,3.5,-7.7),world)
 	player = proxy(Vector3(-8,0,5),"Интерполярик [прокси]")
 	target = player.position
-	if room < 6:
+	if room < 7:
 		if room == 0:
 			add_planter(Vector3(-5,0,-0.5))
 			add_bench(Vector3(4,0,3.8))
@@ -206,26 +206,32 @@ func load_room(index: int):
 			build_entrance()
 			add_large_tree(Vector3(-7.2,0,-5.0),false)
 			add_directory()
-		elif room==2:
-			build_machine_shop()
 		elif room==1:
+			build_entrance_hall()
+		elif room==2:
 			build_staircase()
 		elif room==3:
+			build_machine_shop()
+		elif room==4:
 			build_assembly()
-		elif room==4 or room==5:
+		elif room==5 or room==6:
 			build_offices()
-		cleaner = proxy(Vector3(9,0,6),"Уборщица [прокси]")
-		add_mop()
+		if room>=2:
+			cleaner = proxy(Vector3(9,0,6),"Уборщица [прокси]")
+			add_mop()
 		add_wall_monitor(Vector3(0,2.8,-7.45))
 		add_room_trim()
 		for i in range(COUNTS[room]):
 			var id := str(room)+":"+str(i)
 			if collected.has(id): continue
 			var kind := 1
-			if i==0 and room in [2,5]: kind=5
+			if i==0 and room in [3,6]: kind=5
 			elif i==1: kind=3
 			var p := Vector3(-8+float(i%5)*4,0.45,-2+floorf(float(i)/5.0)*3)
-			if room==2:
+			if room==1:
+				var lobby_spots := [Vector3(-7,0.45,2),Vector3(-3,0.45,-4),Vector3(5,0.45,-4),Vector3(7,0.45,2),Vector3(-8,0.45,-6),Vector3(1,0.45,4)]
+				p=lobby_spots[i]
+			elif room==3:
 				var spots := [Vector3(-8,0.45,-2),Vector3(-3.5,0.45,-2),Vector3(1,0.45,-2),Vector3(5.5,0.45,-2),Vector3(8.5,0.45,-2),Vector3(-8,0.45,3),Vector3(-3.5,0.45,3),Vector3(1,0.45,3),Vector3(5.5,0.45,3),Vector3(8.5,0.45,3)]
 				p=spots[i]
 			p=reachable_pickup(p,i)
@@ -235,6 +241,13 @@ func load_room(index: int):
 		if room==0:
 			door_exit=Vector3(0,0,-6.8)
 			sign3d(ROOMS[1],Vector3(0,3.0,-6.9),world)
+		elif room==1:
+			door_entry=Vector3(0,0,6.8)
+			door_exit=Vector3(8.7,0,-6.8)
+			make_door(door_entry,ROOMS[0])
+			make_door(door_exit,ROOMS[2])
+			player.position=Vector3(0,0,5.0) if previous<room else Vector3(8.7,0,-4.8)
+			target=player.position
 		else:
 			door_exit=Vector3(8.7,0,-6.8)
 			door_entry=Vector3(-8.7,0,-6.8)
@@ -242,9 +255,9 @@ func load_room(index: int):
 			make_door(door_entry,ROOMS[room-1])
 			player.position=Vector3(-8.7,0,-4.8) if previous<room else Vector3(8.7,0,-4.8)
 			target=player.position
-
-		bots.append(cleaner)
-	elif room==6:
+		if is_instance_valid(cleaner):
+			bots.append(cleaner)
+	elif room==7:
 		build_boss_office()
 		player.position=Vector3(0,0,6)
 		target=player.position
@@ -260,7 +273,7 @@ func load_room(index: int):
 	update_hud()
 func update_hud():
 	hud.text="Игрок: %s | %s | Снежки: %d / 50 | Запас: %d | Жизни: %d | Очки: %d\nБОСС.ИИгорь: %d%% | Точные попадания: %d" % [player_name,ROOMS[room],collected.size(),ammo.size(),hp,score,boss_hp,hits]
-	route.text="Локация %d / 8: %s | Удерживайте ЛКМ — идти, ПКМ — снежок" % [room+1,ROOMS[room]]
+	route.text="Локация %d / 9: %s | Удерживайте ЛКМ — идти, ПКМ — снежок" % [room+1,ROOMS[room]]
 func _unhandled_input(event):
 	if not started or finished: return
 	if event is InputEventMouseButton:
@@ -281,7 +294,7 @@ func follow_cursor():
 	var p = Plane(Vector3.UP,0).intersects_ray(camera.project_ray_origin(cursor),camera.project_ray_normal(cursor))
 	if p==null: return
 	target=Vector3(clampf(p.x,-10,10),0,clampf(p.z,-7,7))
-	if room<6:
+	if room<7:
 		if camera.unproject_position(door_exit+Vector3(0,1.4,0)).distance_to(cursor)<45: target=door_exit
 		elif room>0 and camera.unproject_position(door_entry+Vector3(0,1.4,0)).distance_to(cursor)<45: target=door_entry
 	if not clear_point(target):
@@ -322,7 +335,7 @@ func _process(dt):
 	camera.look_at(camera_focus)
 	update_snowballs(dt)
 	if finished: return
-	if room<6:
+	if room<7:
 		for i in range(balls.size()-1,-1,-1):
 			var b: Dictionary=balls[i]
 			if player.position.distance_to(Vector3(b.node.position.x,0,b.node.position.z))<0.8:
@@ -332,13 +345,14 @@ func _process(dt):
 				b.node.queue_free()
 				balls.remove_at(i)
 				update_hud()
-		update_cleaner(dt)
+		if is_instance_valid(cleaner):
+			update_cleaner(dt)
 		update_workers(dt)
 		for i in range(robot_joints.size()):
 			robot_joints[i].rotation.z=sin(elapsed*1.1+float(i))*0.28
 		for spark in effects:
 			spark.visible=sin(elapsed*19.0+spark.position.x*5.0)>0.0
-		if cleaner.position.distance_to(player.position)<1.02 and cooldown==0 and stunned<=0 and visible_to_cleaner:
+		if is_instance_valid(cleaner) and cleaner.position.distance_to(player.position)<1.02 and cooldown==0 and stunned<=0 and visible_to_cleaner:
 			hp-=1
 			cooldown=5
 			cleaner.position=Vector3(9,0,6)
@@ -351,13 +365,13 @@ func _process(dt):
 			speech.text="БОСС.ИИгорь: "+LINES[randi()%LINES.size()]
 			clock=0
 		if player.position.distance_to(door_exit)<0.45:
-			if room==2 and room_collected(2)<7:
+			if room==3 and room_collected(3)<7:
 				speech.text="ЦМО: соберите не менее 7 из 10 снежков, чтобы пройти дальше."
-			elif room==5 and ammo.is_empty():
+			elif room==6 and ammo.is_empty():
 				speech.text="Сначала соберите снежки!"
 			else: load_room(room+1)
 		elif room>0 and player.position.distance_to(door_entry)<0.45: load_room(room-1)
-	elif room==6:
+	elif room==7:
 		boss.position.x=sin(elapsed*1.7)*0.85
 		boss.position.y=-0.12-0.18*maxf(0.0,sin(elapsed*2.1))
 		boss_chair.position.x=boss.position.x
@@ -495,10 +509,10 @@ func launch_snowball(origin: Vector3, ray: Vector3):
 	var aim = Plane(Vector3.UP,0.8).intersects_ray(origin,ray)
 	var nearest := 1.1
 	var candidates: Array[Node3D]=[]
-	if room==6: candidates.append(boss)
+	if room==7: candidates.append(boss)
 	else: candidates.assign(bots)
 	for bot in candidates:
-		var center := bot.position+Vector3(0,2.1 if room==6 else 1.0,0)
+		var center := bot.position+Vector3(0,2.1 if room==7 else 1.0,0)
 		var d := ray.dot(center-origin)
 		var offset := origin+ray*d-center
 		if d>0 and offset.length()<nearest:
@@ -519,7 +533,7 @@ func update_snowballs(dt: float):
 		m.position+=Vector3(s.dir)*16*dt
 		s.ttl-=dt
 		var consumed: bool = float(s.ttl) <= 0.0
-		if room==6:
+		if room==7:
 			var center := boss.position+Vector3(0,1,0)
 			var near := Geometry3D.get_closest_point_to_segment(center,old,m.position)
 			var delta := near-center
@@ -533,7 +547,7 @@ func update_snowballs(dt: float):
 				if boss_hp==0:
 					finish_game(true)
 					return
-		elif room<6:
+		elif room<7:
 			for bot in bots:
 				var center := bot.position+Vector3(0,1,0)
 				var near := Geometry3D.get_closest_point_to_segment(center,old,m.position)
@@ -597,7 +611,7 @@ func leave_footprint(direction: Vector3):
 		old.queue_free()
 
 func clear_character(p: Vector3, mover: Node3D) -> bool:
-	if room>=6: return true
+	if room>=7: return true
 	for bot in bots:
 		if bot==mover: continue
 		if Vector2(p.x-bot.position.x,p.z-bot.position.z).length()<0.94: return false
@@ -770,7 +784,7 @@ func update_cleaner(dt: float):
 					if is_instance_valid(mark) and Vector2(head.x-mark.position.x,head.z-mark.position.z).length()<0.85:
 						mark.queue_free()
 						footprints.remove_at(i)
-	if room<6:
+	if room<7:
 		route.text="%s: %d / %d | %s | Удерживайте ЛКМ — идти, ПКМ — снежок" % [ROOMS[room],room_collected(room),COUNTS[room],"Вас заметили!" if visible_to_cleaner else "Вне поля зрения уборщицы"]
 
 func update_workers(dt: float):
@@ -844,9 +858,9 @@ func build_assembly():
 	add_cabinet(Vector3(5,0,3.7))
 	add_tool_cart(Vector3(7.7,0,0.5))
 func build_offices():
-	if room==4:
+	if room==5:
 		build_technologists_office()
-	elif room==5:
+	elif room==6:
 		build_accounting_office()
 
 func build_technologists_office():
@@ -944,6 +958,86 @@ func add_directory():
 	screen_text("НПП ИнтерПолярис",p+Vector3(0,2.8,0.16),19)
 	for i in range(5):
 		screen_text(ROOMS[i+1]+"  →",p+Vector3(0,2.35-float(i)*0.37,0.16),18)
+
+func build_entrance_hall():
+	# Interior foyer grounded in the previously supplied photos: table tennis, indoor tree, info stand and mascot on the windowsill.
+	for x in range(-10,11,2):
+		for z in range(-7,8,2):
+			var tile := Color("c9cbd0") if (x+z)%4==0 else Color("aeb4bd")
+			box_mesh(Vector3(x,0.015,z),Vector3(1.96,0.04,1.96),tile,world)
+	# Side walls and ceiling.
+	box_mesh(Vector3(-10.8,2,0),Vector3(0.3,4,16),Color("e0e1e2"),world)
+	box_mesh(Vector3(10.8,2,0),Vector3(0.3,4,16),Color("e0e1e2"),world)
+	box_mesh(Vector3(0,4.0,0),Vector3(22,0.25,16),Color("d9dce1"),world)
+	# Main entrance wall with a central double door.
+	box_mesh(Vector3(-6.0,2,7.85),Vector3(9.8,4,0.3),Color("d5d9df"),world)
+	box_mesh(Vector3(6.0,2,7.85),Vector3(9.8,4,0.3),Color("d5d9df"),world)
+	box_mesh(Vector3(0,3.85,7.85),Vector3(2.3,0.3,0.3),Color("d5d9df"),world)
+	# Far wall has a door to Staircase A on the right.
+	box_mesh(Vector3(-1.3,2,-7.85),Vector3(18.0,4,0.3),Color("d5d9df"),world)
+	box_mesh(Vector3(10.5,2,-7.85),Vector3(1.0,4,0.3),Color("d5d9df"),world)
+	box_mesh(Vector3(8.7,3.85,-7.85),Vector3(2.4,0.3,0.3),Color("d5d9df"),world)
+	make_door(Vector3(0,0,6.8),"Главный вход")
+	make_door(Vector3(8.7,0,-6.8),"Лестница А")
+	# Panoramic windows and broad windowsill on the left wall.
+	for z in [-5.0,-1.0,3.0]:
+		box_mesh(Vector3(-10.58,2.45,z),Vector3(0.08,2.3,3.2),Color("83a9bf"),world)
+		box_mesh(Vector3(-10.48,1.2,z),Vector3(0.35,0.16,3.3),Color("eceff1"),world)
+		box_mesh(Vector3(-10.48,3.7,z),Vector3(0.35,0.12,3.3),Color("eceff1"),world)
+	# Table-tennis zone with net and paddles.
+	var table := Vector3(-1.2,0,-0.5)
+	box_mesh(table+Vector3(0,0.92,0),Vector3(4.0,0.16,2.0),Color("176d69"),world)
+	box_mesh(table+Vector3(0,1.02,0),Vector3(0.045,0.035,2.0),Color("f0eee7"),world)
+	for x in [-1.9,1.9]:
+		for z in [-0.8,0.8]:
+			box_mesh(table+Vector3(x,0.43,z),Vector3(0.12,0.86,0.12),Color("3c4650"),world)
+	box_mesh(table+Vector3(0,1.12,0),Vector3(0.08,0.24,2.0),Color("e8e8e8"),world)
+	furniture_block(table,Vector3(4.0,1.1,2.0))
+	add_worker(Vector3(-4.2,0,0.2),"Полярик у теннисного стола [макет]")
+	add_worker(Vector3(1.8,0,0.2),"Полярик у теннисного стола [макет]")
+	box_mesh(Vector3(-3.0,1.05,0.5),Vector3(0.12,0.42,0.12),Color("b78b54"),world)
+	box_mesh(Vector3(-3.0,1.32,0.5),Vector3(0.42,0.12,0.42),Color("a82d38"),world)
+	sphere(Vector3(0.2,1.35,-0.2),0.09,Color("f5f2e8"),world)
+	# Information stand with the exact company name; no invented logo mark.
+	box_mesh(Vector3(7.7,1.35,1.0),Vector3(2.0,2.7,0.22),Color("e3e5e8"),world)
+	box_mesh(Vector3(7.7,2.55,0.86),Vector3(1.88,0.42,0.08),Color("a92130"),world)
+	screen_text("ИНТЕРПОЛЯРИС",Vector3(7.7,2.55,0.82),22)
+	screen_text("Добро пожаловать",Vector3(7.7,1.95,0.82),18)
+	for i in range(3):
+		box_mesh(Vector3(7.7,1.35-float(i)*0.35,0.82),Vector3(1.55,0.025,0.04),Color("89949e"),world)
+	furniture_block(Vector3(7.7,0,1.0),Vector3(2.0,2.7,0.22))
+	# Indoor decorative tree, distinct from the very large outdoor/final tree.
+	add_lobby_tree(Vector3(7.2,0,-4.5))
+	# Mascot figurine on the windowsill, matching the previously shown foyer detail.
+	box_mesh(Vector3(-9.95,1.45,-5.0),Vector3(0.9,0.16,1.4),Color("e5e7e9"),world)
+	proxy(Vector3(-9.8,1.55,-5.0),"Маскот на подоконнике [макет]")
+	# Boss monitor watches this room; cleaner is intentionally absent from the entry lobby.
+	add_wall_monitor(Vector3(0,2.8,-7.45))
+	add_room_trim()
+	add_bench(Vector3(4.8,0,4.6))
+
+func add_lobby_tree(p: Vector3):
+	furniture_block(p,Vector3(2.4,3.8,2.4))
+	box_mesh(p+Vector3(0,0.3,0),Vector3(0.35,0.6,0.35),Color("705039"),world)
+	for i in range(4):
+		var m := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius=0.02
+		cone.bottom_radius=1.2-float(i)*0.22
+		cone.height=1.1
+		m.mesh=cone
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color=Color("225440")
+		m.material_override=mat
+		world.add_child(m)
+		m.position=p+Vector3(0,0.9+float(i)*0.65,0)
+		for j in range(7):
+			var angle := float(j)*TAU/7.0
+			var ornament := sphere(m.position+Vector3(cos(angle)*(1.05-float(i)*0.2),-0.2,sin(angle)*(1.05-float(i)*0.2)),0.08,Color.from_hsv(float(j)/7.0,0.8,1.0),world)
+			var om := ornament.material_override as StandardMaterial3D
+			om.emission_enabled=true
+			om.emission=om.albedo_color
+
 func build_staircase():
 	# Side staircase with handrails; walkable passage remains open.
 	var p := Vector3(-2.2,0,-3.6)
