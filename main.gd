@@ -89,7 +89,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.23"
+	version_label.text = "Техническая версия 0.24"
 	version_label.position = Vector2(1040,680)
 	version_label.visible = false
 	canvas.add_child(version_label)
@@ -640,6 +640,9 @@ func build_entrance():
 			var tile_color := Color("244b86").lerp(Color("38649b"),float((ix*7+iy*3)%5)/8.0)
 			box_mesh(Vector3(-13.5+float(ix),2.0+float(iy),-8.20),Vector3(0.975,0.975,0.035),tile_color,world)
 	box_mesh(Vector3(0,7.94,-8.25),Vector3(28.2,0.23,0.85),Color("c6d9ed"),world)
+	# Slight sloping shoulders define the real upper building silhouette.
+	box_mesh(Vector3(-13.8,7.55,-8.25),Vector3(1.0,0.75,0.82),Color("244b86"),world).rotation.z=-0.42
+	box_mesh(Vector3(13.8,7.55,-8.25),Vector3(1.0,0.75,0.82),Color("244b86"),world).rotation.z=0.42
 	# Single small window visible to the left of the entrance in the source photo.
 	box_mesh(Vector3(-4.45,3.05,-8.15),Vector3(1.95,1.45,0.16),Color("536f88"),world)
 	box_mesh(Vector3(-4.45,3.05,-8.04),Vector3(1.72,1.22,0.05),Color("e2bc84"),world)
@@ -675,7 +678,7 @@ func build_entrance():
 	# Address plate at the left side of the entrance.
 	box_mesh(Vector3(-10.9,4.15,-7.95),Vector3(3.2,0.72,0.14),Color("b52c39"),world)
 	front_sign("ПЕРВОМАЙСКАЯ 2",Vector3(-10.9,4.15,-7.82),20,Color("ffffff"))
-	# Main canopy: narrower, shallower and more clearly arched like the real entrance photograph.
+	# Separate arched entrance canopy projecting forward from the building; no lettering on its fascia.
 	for i in range(33):
 		var x := -7.5+float(i)*(15.0/32.0)
 		var arch_y := 5.15+1.02*(1.0-pow(abs(x)/7.5,2.0))
@@ -695,8 +698,16 @@ func build_entrance():
 			rib.rotation.z=slope
 	# Canopy columns and warm underside lighting.
 	for x in [-7.35,7.35]:
-		box_mesh(Vector3(x,2.60,-0.05),Vector3(0.25,5.2,0.25),Color("7d8495"),world)
+		box_mesh(Vector3(x,2.60,-0.05),Vector3(0.25,5.2,0.25),Color("9aa9b9"),world)
+		box_mesh(Vector3(x,5.18,-0.05),Vector3(0.42,0.16,0.42),Color("d5e0eb"),world)
 		furniture_block(Vector3(x,0,-0.05),Vector3(0.25,5.2,0.25))
+	# Curved side braces under the awning, as in the real entrance.
+	for side in [-1.0,1.0]:
+		for k in range(7):
+			var z := -5.8+float(k)*0.82
+			var y := 2.85+1.75*sin(float(k)/6.0*PI)
+			var brace := box_mesh(Vector3(side*(7.18-0.30*sin(float(k)/6.0*PI)),y,z),Vector3(0.13,0.13,0.88),Color("6d8496"),world)
+			brace.rotation.x=-0.10
 	for x in [-5.0,-2.5,0.0,2.5,5.0]:
 		var lamp := box_mesh(Vector3(x,4.95,0.35),Vector3(1.05,0.12,0.38),Color("ffe0a2"),world)
 		var lm := lamp.material_override as StandardMaterial3D
@@ -921,24 +932,35 @@ func front_sign(value: String,p: Vector3,size: int,color: Color) -> Label3D:
 	return label
 
 func add_entry_car(p: Vector3, paint: Color):
-	box_mesh(p+Vector3(0,0.72,0),Vector3(4.0,0.95,2.25),paint,world)
-	box_mesh(p+Vector3(0,1.36,-0.08),Vector3(2.35,0.78,1.75),Color("34495b"),world)
-	box_mesh(p+Vector3(0,0.72,1.14),Vector3(1.0,0.35,0.06),Color("29323b"),world)
-	for x in [-1.38,1.38]:
-		box_mesh(p+Vector3(x,0.93,1.17),Vector3(0.55,0.28,0.08),Color("ffe5a7"),world)
-		for z in [-0.85,0.85]:
+	# Parked SUV silhouette with cabin glazing, wheels, bumpers and lamps.
+	box_mesh(p+Vector3(0,0.70,0),Vector3(4.05,0.88,2.18),paint,world)
+	box_mesh(p+Vector3(0,1.12,-0.30),Vector3(2.72,0.70,1.12),Color("263b50"),world)
+	box_mesh(p+Vector3(0,1.12,0.52),Vector3(2.85,0.72,1.18),paint.lightened(0.06),world)
+	box_mesh(p+Vector3(0,0.43,1.12),Vector3(3.55,0.25,0.14),Color("252d38"),world)
+	box_mesh(p+Vector3(0,0.42,-1.12),Vector3(3.55,0.25,0.14),Color("252d38"),world)
+	for x in [-1.42,1.42]:
+		box_mesh(p+Vector3(x,1.48,-0.30),Vector3(0.055,0.62,1.08),Color("a8c5d8"),world)
+		box_mesh(p+Vector3(x,1.45,0.62),Vector3(0.055,0.58,0.78),Color("a8c5d8"),world)
+		box_mesh(p+Vector3(x*1.38,1.10,0.0),Vector3(0.42,0.22,0.28),paint,world)
+		for z in [-0.78,0.78]:
 			var wheel := MeshInstance3D.new()
 			var cyl := CylinderMesh.new()
-			cyl.top_radius=0.38
-			cyl.bottom_radius=0.38
-			cyl.height=0.20
+			cyl.top_radius=0.40
+			cyl.bottom_radius=0.40
+			cyl.height=0.22
 			wheel.mesh=cyl
 			wheel.rotation.z=PI/2
 			var wm := StandardMaterial3D.new()
 			wm.albedo_color=Color("20252b")
 			wheel.material_override=wm
 			world.add_child(wheel)
-			wheel.position=p+Vector3(x,0.38,z)
+			wheel.position=p+Vector3(x,0.40,z)
+	for x in [-1.52,1.52]:
+		var head := box_mesh(p+Vector3(x,0.88,1.12),Vector3(0.72,0.25,0.08),Color("fff0c1"),world)
+		var hm := head.material_override as StandardMaterial3D
+		hm.emission_enabled=true
+		hm.emission=Color("ffe5a0")
+		box_mesh(p+Vector3(x,0.82,-1.12),Vector3(0.62,0.22,0.08),Color("b52e3c"),world)
 
 func make_door(p: Vector3, title: String):
 	var frame := Color("a92130")
