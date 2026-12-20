@@ -641,8 +641,10 @@ func build_entrance():
 			box_mesh(Vector3(-13.5+float(ix),2.0+float(iy),-8.20),Vector3(0.975,0.975,0.035),tile_color,world)
 	box_mesh(Vector3(0,7.94,-8.25),Vector3(28.2,0.23,0.85),Color("c6d9ed"),world)
 	# Slight sloping shoulders define the real upper building silhouette.
-	box_mesh(Vector3(-13.8,7.55,-8.25),Vector3(1.0,0.75,0.82),Color("244b86"),world).rotation.z=-0.42
-	box_mesh(Vector3(13.8,7.55,-8.25),Vector3(1.0,0.75,0.82),Color("244b86"),world).rotation.z=0.42
+	var left_roof_shoulder := box_mesh(Vector3(-13.8,7.55,-8.25),Vector3(1.0,0.75,0.82),Color("244b86"),world)
+	left_roof_shoulder.rotation.z=-0.42
+	var right_roof_shoulder := box_mesh(Vector3(13.8,7.55,-8.25),Vector3(1.0,0.75,0.82),Color("244b86"),world)
+	right_roof_shoulder.rotation.z=0.42
 	# Single small window visible to the left of the entrance in the source photo.
 	box_mesh(Vector3(-4.45,3.05,-8.15),Vector3(1.95,1.45,0.16),Color("536f88"),world)
 	box_mesh(Vector3(-4.45,3.05,-8.04),Vector3(1.72,1.22,0.05),Color("e2bc84"),world)
