@@ -328,7 +328,7 @@ func load_room(index: int):
 			elif i==1: kind=3
 			var p := Vector3(-8+float(i%5)*4,0.45,-2+floorf(float(i)/5.0)*3)
 			if room==0:
-				var entry_spots := [Vector3(-8,0.45,7),Vector3(-5,0.45,10),Vector3(-2,0.45,7),Vector3(2,0.45,10),Vector3(5,0.45,7),Vector3(8,0.45,10),Vector3(-7,0.45,12),Vector3(-2.5,0.45,13),Vector3(2.5,0.45,13),Vector3(7,0.45,12)]
+				var entry_spots := [Vector3(-8,0.45,4),Vector3(-5,0.45,6),Vector3(-2,0.45,4),Vector3(2,0.45,6),Vector3(5,0.45,4),Vector3(8,0.45,6),Vector3(-7,0.45,8),Vector3(-2.5,0.45,9),Vector3(2.5,0.45,9),Vector3(7,0.45,8)]
 				p=entry_spots[i]
 			elif room==1:
 				var lobby_spots := [Vector3(-7,0.45,2),Vector3(-3,0.45,-4),Vector3(5,0.45,-4),Vector3(7,0.45,2),Vector3(-8,0.45,-6),Vector3(1,0.45,4)]
@@ -459,15 +459,15 @@ func _process(dt):
 		target=player.position
 	elif not waypoints.is_empty():
 		var next: Vector3 = waypoints[0]
-		player.position=slide_step(player.position,player.position.move_toward(next,5*dt)-player.position)
-		if player.position.distance_to(next)<0.12: waypoints.pop_front()
+		player.position=slide_step(player.position,Vector3(player.position.x,0,player.position.z).move_toward(Vector3(next.x,0,next.z),5*dt)-Vector3(player.position.x,0,player.position.z))
+		if Vector2(player.position.x-next.x,player.position.z-next.z).length()<0.12: waypoints.pop_front()
 	player.position.x=clampf(player.position.x,-15.5 if room==0 else -10.0,15.5 if room==0 else 10.0)
 	player.position.z=clampf(player.position.z,-14.0 if room==0 else -7.0,14.0 if room==0 else 7.0)
 	animate_motion(previous_position,dt)
 	var camera_focus := Vector3(player.position.x*0.10,player.position.y+1.25,player.position.z*0.08)
-	var camera_offset := Vector3(0,9.2,22.0) if room==0 else Vector3(0,8.5,15.0)
+	var camera_offset := Vector3(0,6.9,28.5) if room==0 else Vector3(0,8.5,15.0)
 	camera.position=camera.position.lerp(camera_focus+camera_offset,minf(dt*3.0,1.0))
-	camera.look_at(camera_focus+Vector3(0,0.35,0))
+	camera.look_at(camera_focus+Vector3(0,3.0,-1.8) if room==0 else camera_focus+Vector3(0,0.35,0))
 	update_snowballs(dt)
 	if finished: return
 	if room<7:
@@ -584,8 +584,8 @@ func build_navigation():
 	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	for rect in obstacles:
-		for x in range(-20,21):
-			for y in range(-14,15):
+		for x in range(-32,33):
+			for y in range(-28,29):
 				if rect.has_point(Vector2(x,y)*0.5): grid.set_point_solid(Vector2i(x,y))
 	nav_grid=grid
 func make_path(start: Vector3, dest: Vector3) -> Array[Vector3]:
@@ -630,52 +630,60 @@ func add_bench(p: Vector3):
 func build_entrance():
 	# Main entrance recreated from the user's real photographs.
 	# Snow-covered forecourt remains at ground level.
-	box_mesh(Vector3(0,0.015,0),Vector3(34,0.05,32),Color("d9e6f2"),world)
+	box_mesh(Vector3(0,0.015,0),Vector3(34,0.05,32),Color("a9bddb"),world)
 	# Blue facade: one small window left of the doors, no side window bands.
-	box_mesh(Vector3(0,4.6,-8.6),Vector3(28,6.6,0.7),Color("15558e"),world)
+	box_mesh(Vector3(0,4.6,-8.6),Vector3(28,6.6,0.7),Color("183e79"),world)
 	box_mesh(Vector3(0,1.34,-8.22),Vector3(28,0.10,0.12),Color("aebdca"),world)
+	# Tiled blue facade and warm architectural accents.
+	for ix in range(28):
+		for iy in range(6):
+			var tile_color := Color("244b86").lerp(Color("38649b"),float((ix*7+iy*3)%5)/8.0)
+			box_mesh(Vector3(-13.5+float(ix),2.0+float(iy),-8.20),Vector3(0.975,0.975,0.035),tile_color,world)
+	box_mesh(Vector3(0,7.94,-8.25),Vector3(28.2,0.23,0.85),Color("c6d9ed"),world)
 	# Single small window visible to the left of the entrance in the source photo.
 	box_mesh(Vector3(-4.45,3.05,-8.15),Vector3(1.95,1.45,0.16),Color("536f88"),world)
-	box_mesh(Vector3(-4.45,3.05,-8.04),Vector3(1.72,1.22,0.05),Color("8fb9d0"),world)
+	box_mesh(Vector3(-4.45,3.05,-8.04),Vector3(1.72,1.22,0.05),Color("e2bc84"),world)
 	box_mesh(Vector3(-4.45,3.05,-7.99),Vector3(0.07,1.22,0.04),Color("e2e8ee"),world)
 	box_mesh(Vector3(-4.45,3.05,-7.99),Vector3(1.72,0.07,0.04),Color("e2e8ee"),world)
 	# Double glass entrance, raised to meet the top landing.
 	for x in [-1.12,1.12]:
 		box_mesh(Vector3(x,2.67,-8.02),Vector3(2.05,2.70,0.18),Color("173b5b"),world)
-		box_mesh(Vector3(x,2.67,-7.90),Vector3(1.82,2.43,0.05),Color("86b4cc"),world)
+		box_mesh(Vector3(x,2.67,-7.90),Vector3(1.82,2.43,0.05),Color("c99e6e"),world)
 		box_mesh(Vector3(x+0.72,2.52,-7.82),Vector3(0.07,0.45,0.06),Color("f0e5d3"),world)
 	# Official logo and company name are mounted directly on the curved blue canopy fascia.
 	var emblem := Sprite3D.new()
 	emblem.texture = preload("res://interpolyaris_official_logo.jpg")
 	emblem.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	emblem.pixel_size = 0.018
-	emblem.position = Vector3(-5.2,5.62,0.92)
+	emblem.pixel_size = 0.010
+	emblem.position = Vector3(-3.65,5.60,0.92)
 	world.add_child(emblem)
-	front_sign("НПП ИНТЕРПОЛЯРИС",Vector3(0.85,5.88,0.94),38,Color("ffffff"))
+	front_sign("ИНТЕРПОЛЯРИС",Vector3(1.7,5.80,0.94),72,Color("ffffff"))
+	front_sign("—  INTERPOLYARIS  —",Vector3(1.7,5.38,0.94),36,Color("ffffff"))
 	# Address plate at the left side of the entrance.
 	box_mesh(Vector3(-10.9,4.15,-7.95),Vector3(3.2,0.72,0.14),Color("b52c39"),world)
 	front_sign("ПЕРВОМАЙСКАЯ 2",Vector3(-10.9,4.15,-7.82),20,Color("ffffff"))
 	# Main canopy: narrower, shallower and more clearly arched like the real entrance photograph.
-	for i in range(13):
-		var x := -8.0+float(i)*(16.0/12.0)
-		var arch_y := 5.15+1.02*(1.0-pow(abs(x)/8.0,2.0))
-		var slope := atan(-2.04*x/64.0)
-		var underside := box_mesh(Vector3(x,arch_y,-3.15),Vector3(1.38,0.20,7.05),Color("26303b"),world)
+	for i in range(33):
+		var x := -7.5+float(i)*(15.0/32.0)
+		var arch_y := 5.15+1.02*(1.0-pow(abs(x)/7.5,2.0))
+		var slope := atan(-2.04*x/56.25)
+		var underside := box_mesh(Vector3(x,arch_y,-3.15),Vector3(0.50,0.20,7.05),Color("26303b"),world)
 		underside.rotation.z=slope
-		var snow_cap := box_mesh(Vector3(x,arch_y+0.14,-3.15),Vector3(1.40,0.15,7.10),Color("e4edf7"),world)
+		var snow_cap := box_mesh(Vector3(x,arch_y+0.14,-3.15),Vector3(0.51,0.15,7.10),Color("c5d9ef"),world)
 		snow_cap.rotation.z=slope
 		# Curved deep-blue front fascia segments follow the roof arch instead of a flat billboard.
-		var fascia := box_mesh(Vector3(x,arch_y-0.42,0.42),Vector3(1.40,0.78,0.26),Color("104b82"),world)
+		var fascia := box_mesh(Vector3(x,arch_y-0.42,0.42),Vector3(0.51,0.78,0.26),Color("173c76"),world)
 		fascia.rotation.z=slope
-		var red_edge := box_mesh(Vector3(x,arch_y-0.84,0.46),Vector3(1.40,0.12,0.30),Color("a53a43"),world)
+		var red_edge := box_mesh(Vector3(x,arch_y-0.84,0.46),Vector3(0.51,0.12,0.30),Color("ac5139"),world)
 		red_edge.rotation.z=slope
 		# Red structural ribs visible beneath the canopy.
 		for z in [-6.1,-4.2,-2.3,-0.4]:
 			var rib := box_mesh(Vector3(x,arch_y-0.20,z),Vector3(0.10,0.13,0.15),Color("a53a43"),world)
 			rib.rotation.z=slope
 	# Canopy columns and warm underside lighting.
-	for x in [-8.0,8.0]:
-		box_mesh(Vector3(x,2.75,-1.35),Vector3(0.22,5.5,0.22),Color("8797a6"),world)
+	for x in [-7.35,7.35]:
+		box_mesh(Vector3(x,2.60,-0.05),Vector3(0.25,5.2,0.25),Color("7d8495"),world)
+		furniture_block(Vector3(x,0,-0.05),Vector3(0.25,5.2,0.25))
 	for x in [-5.0,-2.5,0.0,2.5,5.0]:
 		var lamp := box_mesh(Vector3(x,4.95,0.35),Vector3(1.05,0.12,0.38),Color("ffe0a2"),world)
 		var lm := lamp.material_override as StandardMaterial3D
@@ -687,12 +695,22 @@ func build_entrance():
 		light.light_color=Color("ffd6a2")
 		light.light_energy=0.9
 		light.omni_range=7.0
+	# Continuous warm red roof ribs and luminous snowflake decorations.
+	for z in [-6.0,-4.2,-2.4,-0.6]:
+		for i in range(32):
+			var xx := -7.5+(float(i)+0.5)*15.0/32.0
+			var yy := 4.93+1.02*(1.0-pow(absf(xx)/7.5,2.0))
+			var rib2 := box_mesh(Vector3(xx,yy,z),Vector3(0.51,0.09,0.10),Color("b66a43"),world)
+			rib2.rotation.z=atan(-2.04*xx/56.25)
+	for x in [-4.7,0.0,4.7]:
+		entry_snowflake(Vector3(x,4.35,-0.35))
 	# Main staircase: the player follows the actual risers and gains height step by step.
 	for i in range(11):
 		var z := 2.7-float(i)*0.72
 		var top := 0.12*float(i+1)
 		box_mesh(Vector3(0,top-0.12,z),Vector3(11.4,0.24,0.76),Color("b9c4cf"),world)
-		box_mesh(Vector3(0,top-0.025,z+0.34),Vector3(11.4,0.045,0.07),Color("465767"),world)
+		box_mesh(Vector3(0,top-0.025,z+0.34),Vector3(11.4,0.045,0.07),Color("dce6f6"),world)
+		box_mesh(Vector3(0,top+0.006,z),Vector3(2.15,0.025,0.66),Color("37465c"),world)
 	# Upper landing flush with the entrance threshold.
 	box_mesh(Vector3(0,1.20,-6.25),Vector3(11.4,0.24,2.9),Color("b9c4cf"),world)
 	# Metal handrails on both sides of the main staircase.
@@ -719,6 +737,8 @@ func build_entrance():
 	box_mesh(Vector3(-13.55,0.46,-5.55),Vector3(0.18,0.92,5.55),Color("104b82"),world)
 	# A compact snow-covered side awning extends from the facade over the seating area.
 	box_mesh(Vector3(-10.35,4.55,-5.55),Vector3(6.85,0.18,5.65),Color("174b7a"),world)
+	for x in [-12.7,-10.3,-8.0]:
+		entry_glow_box(Vector3(x,4.40,-4.5),Vector3(0.70,0.08,0.45),Color("ffb55b"))
 	box_mesh(Vector3(-10.35,4.68,-5.55),Vector3(6.95,0.16,5.72),Color("dce8f3"),world)
 	for x in [-13.35,-7.35]:
 		box_mesh(Vector3(x,2.72,-2.85),Vector3(0.16,3.65,0.16),Color("71899a"),world)
@@ -735,10 +755,27 @@ func build_entrance():
 		box_mesh(Vector3(-13.50,1.72,z),Vector3(0.08,1.38,0.08),Color("8798a6"),world)
 	box_mesh(Vector3(-13.50,2.40,-5.4),Vector3(0.08,0.08,4.9),Color("8798a6"),world)
 	box_mesh(Vector3(-10.6,2.40,-2.82),Vector3(5.2,0.08,0.08),Color("8798a6"),world)
-	# Large 2027 numerals remain beside the entrance, outside the terrace access.
-	for x in [-11.55,-8.85]:
-		box_mesh(Vector3(x,1.35,0.72),Vector3(0.10,2.7,0.10),Color("aab5c0"),world)
-	front_sign("2027",Vector3(-10.2,2.85,0.88),72,Color("ffffff"))
+	# Gold numerals attached directly to the parapet face.
+	front_sign("2027",Vector3(-10.35,0.52,-2.64),116,Color("ffd48c"))
+	# Three flagpoles above the left wing; reuse the approved official emblem.
+	for i in range(3):
+		var fx := -12.8+float(i)*1.85
+		box_mesh(Vector3(fx,7.0,-7.72),Vector3(0.07,5.0,0.07),Color("b7c8db"),world)
+		sphere(Vector3(fx,9.52,-7.72),0.11,Color("e6c894"),world)
+		if i==1:
+			for band in range(3):
+				var fc: Color = [Color("f4f4f4"),Color("2353b8"),Color("c83242")][band]
+				box_mesh(Vector3(fx+0.68,8.9-float(band)*0.40,-7.70),Vector3(1.32,0.40,0.06),fc,world)
+		else:
+			box_mesh(Vector3(fx+0.68,8.5,-7.70),Vector3(1.32,1.20,0.06),Color("e4e6ed") if i==0 else Color("bb263b"),world)
+			if i==0:
+				var flag_logo := Sprite3D.new()
+				flag_logo.texture=preload("res://interpolyaris_official_logo.jpg")
+				flag_logo.pixel_size=0.005
+				flag_logo.position=Vector3(fx+0.68,8.5,-7.64)
+				world.add_child(flag_logo)
+			else:
+				front_sign("⚛",Vector3(fx+0.68,8.5,-7.64),72,Color.WHITE)
 	# Temporary square-head / rectangular-body placeholders remain placeholders until mascot animation is approved.
 	add_bench(Vector3(-11.65,1.02,-6.65))
 	add_bench(Vector3(-8.95,1.02,-6.65))
@@ -749,13 +786,108 @@ func build_entrance():
 	var smoke_user := add_block_mascot(Vector3(-8.0,1.02,-6.0),"Пауза",Color("bd303a"))
 	box_mesh(smoke_user.position+Vector3(0.45,1.2,0.1),Vector3(0.26,0.035,0.035),Color("f0eee7"),world)
 	# Large illuminated spruce on the RIGHT of the canopy.
-	add_large_tree(Vector3(12.15,0,-2.15),true,1.42)
+	entry_fir(Vector3(12.15,0,-2.15))
 	# Red bins at the foot of the stairs.
 	for x in [-6.7,6.7]:
 		box_mesh(Vector3(x,0.52,2.0),Vector3(0.68,1.04,0.68),Color("b72d38"),world)
+		box_mesh(Vector3(x,1.05,2.0),Vector3(0.79,0.12,0.79),Color("8c2635"),world)
+		for k in range(8):
+			var ang := float(k)*TAU/8.0
+			box_mesh(Vector3(x+cos(ang)*0.35,0.52,2.0+sin(ang)*0.35),Vector3(0.055,0.92,0.055),Color("d45b59"),world)
+		furniture_block(Vector3(x,0,2.0),Vector3(0.68,1.04,0.68))
 	# Parked cars at the left and right edges, facing the player.
 	add_entry_car(Vector3(-13.0,0,7.2),Color("e5e9ed"))
 	add_entry_car(Vector3(13.0,0,7.2),Color("dfe4ea"))
+	# Clear central walking area, snowy pavement and distant fir silhouettes.
+	for ix in range(-4,5):
+		for iz in range(4,15):
+			var pavement := Color("7186a4").lerp(Color("a9bddb"),float(abs(ix*13+iz*7)%7)/10.0)
+			box_mesh(Vector3(float(ix)*1.12,0.049,float(iz)*0.92),Vector3(1.09,0.035,0.89),pavement,world)
+	for xx in [-13.0,13.0]:
+		furniture_block(Vector3(xx,0,7.2),Vector3(4.0,1.9,2.25))
+	obstacles.append(Rect2(Vector2(-15.5,-14.0),Vector2(31.0,6.0)))
+	for x in [-5.95,5.95]:
+		obstacles.append(Rect2(Vector2(x-0.18,-4.8),Vector2(0.36,7.6)))
+	for i in range(8):
+		var xx := -16.0+float(i)*4.6
+		entry_cone(Vector3(xx,2.8,-11.8),1.7,5.6,Color("193951"))
+	# Blue night sky with stars and soft bands of aurora, all behind playable geometry.
+	for i in range(48):
+		var xx := -26.0+float((i*37)%101)*0.52
+		var yy := 9.4+float((i*19)%37)*0.24
+		var star := sphere(Vector3(xx,yy,-17.0),0.025+float(i%3)*0.014,Color("d8eaff"),world)
+		var sm := star.material_override as StandardMaterial3D
+		sm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i in range(40):
+		var xx := -26.0+float(i)*1.3
+		var yy := 12.8+sin(float(i)*0.25)*1.8
+		var aurora := box_mesh(Vector3(xx,yy,-17.5),Vector3(1.45,2.5+sin(float(i)*0.4),0.03),Color(0.06,0.64,0.67,0.11),world)
+		var am := aurora.material_override as StandardMaterial3D
+		am.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		am.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+
+func entry_glow_box(p: Vector3, dimensions: Vector3, c: Color) -> MeshInstance3D:
+	var m := box_mesh(p,dimensions,c,world)
+	var mat := m.material_override as StandardMaterial3D
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.emission_enabled=true
+	mat.emission=c
+	return m
+
+func entry_snowflake(p: Vector3):
+	for k in range(3):
+		var ray := entry_glow_box(p,Vector3(0.055,0.86,0.055),Color("ffcf78"))
+		ray.rotation.z=float(k)*PI/3.0
+		for side in [-1.0,1.0]:
+			var angle := float(k)*PI/3.0
+			var tip := p+Vector3(-sin(angle),cos(angle),0)*0.31*side
+			for turn in [-0.65,0.65]:
+				var branch := entry_glow_box(tip,Vector3(0.045,0.23,0.05),Color("ffcf78"))
+				branch.rotation.z=angle+turn
+
+func entry_cone(p: Vector3,r: float,h: float,c: Color):
+	var m := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius=0.025
+	cone.bottom_radius=r
+	cone.height=h
+	cone.radial_segments=24
+	m.mesh=cone
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color=c
+	m.material_override=mat
+	world.add_child(m)
+	m.position=p
+
+func entry_fir(p: Vector3):
+	furniture_block(p,Vector3(5.2,9.0,5.2))
+	box_mesh(p+Vector3(0,0.55,0),Vector3(0.7,1.1,0.7),Color("624733"),world)
+	for i in range(11):
+		var r := 2.85-float(i)*0.235
+		var y := 1.15+float(i)*0.66
+		entry_cone(p+Vector3(0,y,0),r,1.85,Color("123e32").lerp(Color("32634c"),float(i%3)/4.0))
+		for k in range(16):
+			var ang := float(k)*TAU/16.0+float(i)*0.24
+			var snow := sphere(p+Vector3(cos(ang)*r*0.80,y-0.43,sin(ang)*r*0.80),0.19+r*0.07,Color("d6e4f6"),world)
+			snow.scale=Vector3(1.45,0.48,1.1)
+			var bulb := sphere(p+Vector3(cos(ang)*r*0.90,y-0.53,sin(ang)*r*0.90),0.085,Color("ffd27c"),world)
+			var bm := bulb.material_override as StandardMaterial3D
+			bm.emission_enabled=true
+			bm.emission=Color("ffbc50")
+			if k%4==0:
+				sphere(p+Vector3(cos(ang)*r*0.94,y-0.32,sin(ang)*r*0.94),0.19,Color("bd303e") if i%2==0 else Color("d9a64d"),world)
+	for k in range(5):
+		var a := float(k)*TAU/5.0+PI/2.0
+		var b := a+TAU/10.0
+		var a2 := a+TAU/5.0
+		var v1 := p+Vector3(cos(a)*0.60,8.80+sin(a)*0.60,0.12)
+		var v2 := p+Vector3(cos(b)*0.25,8.80+sin(b)*0.25,0.12)
+		var v3 := p+Vector3(cos(a2)*0.60,8.80+sin(a2)*0.60,0.12)
+		for pair in [[v1,v2],[v2,v3]]:
+			var d: Vector3=pair[1]-pair[0]
+			var edge := entry_glow_box((pair[0]+pair[1])*0.5,Vector3(d.length(),0.075,0.075),Color("ffd36e"))
+			edge.rotation.z=atan2(d.y,d.x)
+
 func front_sign(value: String,p: Vector3,size: int,color: Color) -> Label3D:
 	var label := Label3D.new()
 	label.text=value
