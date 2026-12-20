@@ -108,9 +108,9 @@ func _ready():
 	route.add_theme_font_size_override("font_size",15)
 	route.visible = false
 	canvas.add_child(route)
-	# Exact approved registration artwork; interactive controls sit inside its printed field and button.
+	# Approved second-screen artwork. The live input replaces only the sample text inside the illustrated plate.
 	var title_bg := TextureRect.new()
-	title_bg.texture = preload("res://title_screen.png")
+	title_bg.texture = preload("res://registration_screen.png")
 	title_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	title_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	title_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -120,18 +120,41 @@ func _ready():
 	canvas.add_child(title_overlay)
 	title_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	title_overlay.mouse_filter = Control.MOUSE_FILTER_PASS
+
 	var field := LineEdit.new()
 	title_overlay.add_child(field)
 	field.mouse_filter = Control.MOUSE_FILTER_STOP
 	field.focus_mode = Control.FOCUS_ALL
 	field.placeholder_text = "Введите имя и фамилию"
-	field.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	field.add_theme_font_size_override("font_size",22)
-	field.add_theme_color_override("font_color",Color("28334b"))
-	field.add_theme_color_override("font_placeholder_color",Color("7c8496"))
-	field.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-	field.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-	field.add_theme_stylebox_override("read_only",StyleBoxEmpty.new())
+	field.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	field.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	field.add_theme_font_size_override("font_size",25)
+	field.add_theme_color_override("font_color",Color("24345d"))
+	field.add_theme_color_override("font_placeholder_color",Color("737d9c"))
+	field.add_theme_color_override("caret_color",Color("24345d"))
+	field.add_theme_color_override("selection_color",Color("7c9edb"))
+	field.clear_button_enabled = false
+	var field_style := StyleBoxFlat.new()
+	field_style.bg_color = Color("e6e7f7")
+	field_style.set_corner_radius_all(15)
+	field_style.set_content_margin_all(8.0)
+	field.add_theme_stylebox_override("normal",field_style)
+	field.add_theme_stylebox_override("focus",field_style)
+	field.add_theme_stylebox_override("read_only",field_style)
+
+	# Visible pressed feedback appears only while the real button is held down.
+	var press_feedback := Panel.new()
+	title_overlay.add_child(press_feedback)
+	press_feedback.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	press_feedback.visible = false
+	press_feedback.z_index = 19
+	var press_style := StyleBoxFlat.new()
+	press_style.bg_color = Color(0.04,0.015,0.04,0.30)
+	press_style.border_color = Color("ffd19a")
+	press_style.set_border_width_all(2)
+	press_style.set_corner_radius_all(24)
+	press_feedback.add_theme_stylebox_override("panel",press_style)
+
 	var button := Button.new()
 	title_overlay.add_child(button)
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -143,6 +166,7 @@ func _ready():
 	button.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
 	button.add_theme_stylebox_override("pressed",StyleBoxEmpty.new())
 	button.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+
 	var start_game := func():
 		if started: return
 		if field.text.strip_edges().is_empty():
@@ -151,6 +175,7 @@ func _ready():
 			return
 		player_name = field.text.strip_edges()
 		started = true
+		press_feedback.visible = false
 		fullscreen.visible = true
 		version_label.visible = true
 		hud.visible = true
@@ -160,19 +185,24 @@ func _ready():
 		load_room(0)
 		speech.text = "Внимание, сотрудники ИнтерПоляриса! Новый год отменяется!"
 	button.pressed.connect(start_game)
+	button.button_down.connect(func(): press_feedback.visible = true)
+	button.button_up.connect(func(): press_feedback.visible = false)
 	field.text_submitted.connect(func(_value): start_game.call())
-	_layout_title_controls(field,button)
-	get_viewport().size_changed.connect(func(): _layout_title_controls(field,button))
+	_layout_title_controls(field,button,press_feedback)
+	get_viewport().size_changed.connect(func(): _layout_title_controls(field,button,press_feedback))
 	field.grab_focus()
-func _layout_title_controls(field: LineEdit, button: Button):
+func _layout_title_controls(field: LineEdit, button: Button, press_feedback: Panel):
 	var view_size := get_viewport().get_visible_rect().size
-	# The name field is aligned with the actual illustrated input plate, after its user icon.
-	field.position = Vector2(view_size.x*0.392,view_size.y*0.675)
-	field.size = Vector2(view_size.x*0.245,view_size.y*0.082)
+	# Centered, slightly lowered text area; opaque fill removes the baked sample and any icon/caret remnants.
+	field.position = Vector2(view_size.x*0.322,view_size.y*0.632)
+	field.size = Vector2(view_size.x*0.356,view_size.y*0.082)
 	field.z_index = 20
-	button.position = Vector2(view_size.x*0.355,view_size.y*0.802)
-	button.size = Vector2(view_size.x*0.292,view_size.y*0.112)
-	button.z_index = 20
+	# Hitbox matches the visible red "START GAME" artwork.
+	button.position = Vector2(view_size.x*0.294,view_size.y*0.754)
+	button.size = Vector2(view_size.x*0.412,view_size.y*0.176)
+	button.z_index = 21
+	press_feedback.position = Vector2(view_size.x*0.315,view_size.y*0.778)
+	press_feedback.size = Vector2(view_size.x*0.370,view_size.y*0.128)
 func box_mesh(pos: Vector3, size: Vector3, color: Color, parent: Node3D) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
