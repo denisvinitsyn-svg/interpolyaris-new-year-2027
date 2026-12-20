@@ -89,7 +89,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.21"
+	version_label.text = "Техническая версия 0.22"
 	version_label.position = Vector2(1040,680)
 	version_label.visible = false
 	canvas.add_child(version_label)
@@ -840,7 +840,7 @@ func entry_snowflake(p: Vector3):
 		ray.rotation.z=float(k)*PI/3.0
 		for side in [-1.0,1.0]:
 			var angle := float(k)*PI/3.0
-			var tip := p+Vector3(-sin(angle),cos(angle),0)*0.31*side
+			var tip: Vector3 = p+Vector3(-sin(angle),cos(angle),0)*0.31*float(side)
 			for turn in [-0.65,0.65]:
 				var branch := entry_glow_box(tip,Vector3(0.045,0.23,0.05),Color("ffcf78"))
 				branch.rotation.z=angle+turn
