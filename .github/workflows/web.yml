@@ -33,6 +33,7 @@ jobs:
           test -s build/index.wasm
           test -s build/index.pck
           cp title_screen.png build/title_screen.png
+          cp loading_screen.webp build/loading_screen.webp
       - name: Version all browser resources
         run: |
           release="v03-${GITHUB_SHA:0:8}"

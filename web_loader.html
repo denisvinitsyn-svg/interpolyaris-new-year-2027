@@ -7,82 +7,53 @@
 <title>ИнтерПолярис — спасём Новый год</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071a39;color:#fff;font-family:Arial,Helvetica,sans-serif}
-#loader{position:fixed;inset:0;overflow:hidden;background:#071a39;opacity:1;transition:opacity .65s ease}
-#art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
-#loader:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(3,14,32,.02) 0%,rgba(3,14,32,.04) 48%,rgba(3,14,32,.18) 100%)}
-.snow{position:absolute;inset:-12%;z-index:2;pointer-events:none;background-image:radial-gradient(2px 2px at 12% 18%,#fff 98%,transparent),radial-gradient(2px 2px at 33% 72%,#d9edff 98%,transparent),radial-gradient(1.5px 1.5px at 67% 28%,#fff 98%,transparent),radial-gradient(2px 2px at 84% 61%,#e6f4ff 98%,transparent),radial-gradient(1px 1px at 52% 48%,#fff 98%,transparent);background-size:230px 190px;opacity:.5;animation:snowfall 17s linear infinite}
-@keyframes snowfall{to{transform:translate3d(-35px,90px,0)}}
-.loading-panel{position:absolute;z-index:3;left:35.5%;top:55.5%;width:59.2%;height:38.2%;padding:clamp(20px,3vw,48px);display:flex;flex-direction:column;justify-content:center;align-items:stretch;border:2px solid rgba(135,207,255,.92);border-radius:clamp(18px,2.4vw,36px);background:linear-gradient(135deg,rgba(5,24,57,.96),rgba(14,48,91,.94));box-shadow:0 0 0 5px rgba(30,99,160,.28),0 15px 44px rgba(0,0,0,.4),inset 0 0 30px rgba(70,174,255,.14)}
-.loading-panel:before{content:"";position:absolute;left:4%;right:4%;top:0;height:9px;border-radius:0 0 12px 12px;background:linear-gradient(90deg,transparent,#eaf7ff,#9ddaff,transparent);opacity:.85}
-.eyebrow{font-size:clamp(12px,1.3vw,20px);font-weight:800;letter-spacing:.13em;color:#ffdfbd;text-align:center;text-transform:uppercase}
-.status{margin-top:clamp(10px,2vh,22px);font-size:clamp(17px,2.05vw,30px);font-weight:800;line-height:1.2;text-align:center;text-shadow:0 2px 10px rgba(0,0,0,.4)}
-.progress-shell{height:clamp(18px,2.5vw,30px);margin-top:clamp(15px,2.5vh,28px);padding:4px;border:2px solid #8bd1ff;border-radius:999px;background:#06152d;box-shadow:0 0 20px rgba(47,165,255,.32),inset 0 2px 7px #000}
-.progress-fill{width:2%;height:100%;border-radius:999px;background:linear-gradient(90deg,#12bfff,#68e5ff,#e0fbff);box-shadow:0 0 16px #2acfff;transition:width .18s ease}
-.percent{margin-top:10px;font-size:clamp(13px,1.5vw,21px);font-weight:800;text-align:center;color:#e8f5ff}
-.note{margin-top:7px;font-size:clamp(10px,1vw,14px);text-align:center;color:#b8d5ef}
-#game{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;opacity:0;transition:opacity .6s ease;background:#071a39}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071a39}
+#loader{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#071a39;opacity:1;transition:opacity .45s ease}
+#stage{position:absolute;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;aspect-ratio:16/9}
+#art{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill}
+#progressTrack{position:absolute;left:23.28%;top:69.12%;width:40.15%;height:2.52%;overflow:hidden;border-radius:999px;pointer-events:none}
+#progressFill{height:100%;width:2.8%;border-radius:999px;background:linear-gradient(90deg,#10c5f5 0%,#6be8ff 75%,#e0fbff 100%);box-shadow:0 0 8px rgba(37,205,255,.55);transition:width .12s linear}
+#progressPercent{position:absolute;left:42.0%;top:73.25%;width:5.8%;height:3.5%;display:flex;align-items:center;justify-content:center;color:#fff;font-family:Arial,Helvetica,sans-serif;font-size:clamp(16px,1.75vw,34px);font-weight:700;line-height:1;text-align:center;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.2)}
+#game{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;opacity:0;transition:opacity .45s ease;background:#071a39}
 #loader.ready{opacity:0;pointer-events:none}
-#error{display:none;position:absolute;z-index:4;left:50%;bottom:3%;transform:translateX(-50%);padding:10px 16px;border-radius:10px;background:rgba(70,12,25,.92);color:#fff;font-size:13px;text-align:center;max-width:90%}
-#loader.error #error{display:block}
-@media(max-width:700px){
- .loading-panel{left:28%;top:56%;width:69%;height:37%;padding:12px;border-radius:15px}
- .eyebrow{font-size:10px}.status{font-size:clamp(13px,3.2vw,18px);margin-top:8px}
- .progress-shell{height:16px;margin-top:12px}.percent{font-size:12px;margin-top:7px}.note{font-size:9px}
-}
+@media(max-aspect-ratio:16/9){#stage{width:100vw;height:56.25vw}}
+@media(min-aspect-ratio:16/9){#stage{height:100vh;width:177.7778vh}}
 </style>
 </head>
 <body>
-<div id="loader" role="status" aria-live="polite">
-<img id="art" src="title_screen.png" alt="">
-<div class="snow"></div>
-<section class="loading-panel">
-<div class="eyebrow">Новогоднее приключение</div>
-<div class="status" id="status">Подготавливаем зимний город…</div>
-<div class="progress-shell"><div class="progress-fill" id="fill"></div></div>
-<div class="percent" id="percent">0%</div>
-<div class="note" id="note">Загружаем игровые ресурсы ИнтерПоляриса</div>
-</section>
-<div id="error"></div>
+<div id="loader">
+ <div id="stage">
+  <img id="art" src="loading_screen.webp" alt="">
+  <div id="progressTrack"><div id="progressFill"></div></div>
+  <div id="progressPercent">0%</div>
+ </div>
 </div>
 <canvas id="game"></canvas>
 <script src="$GODOT_URL"></script>
 <script>
 const loader=document.getElementById("loader");
-const fill=document.getElementById("fill");
-const status=document.getElementById("status");
-const percent=document.getElementById("percent");
-const note=document.getElementById("note");
-const error=document.getElementById("error");
+const fill=document.getElementById("progressFill");
+const percent=document.getElementById("progressPercent");
 const canvas=document.getElementById("game");
 const engine=new Engine($GODOT_CONFIG);
+function setProgress(value){
+ const p=Math.max(0,Math.min(100,value));
+ fill.style.width=(2.8+p*0.972)+"%";
+ percent.textContent=Math.round(p)+"%";
+}
 engine.startGame({
  canvas:canvas,
  onProgress:(current,total)=>{
-  if(total>0){
-   const p=Math.max(0,Math.min(99,Math.round(current/total*100)));
-   fill.style.width=p+"%";
-   percent.textContent=p+"%";
-   status.textContent=p<30?"Подготавливаем зимний город…":p<72?"Загружаем локации ИнтерПоляриса…":"Почти готово!";
-   note.textContent="Загружаем игровые ресурсы";
-  }else{
-   fill.style.width="45%";
-   percent.textContent="45%";
-   status.textContent="Запускаем игровой движок…";
-   note.textContent="Подготавливаем первую локацию";
-  }
+  if(total>0) setProgress(Math.min(99,current/total*100));
  }
 }).then(()=>{
- fill.style.width="100%";
- percent.textContent="100%";
- status.textContent="Добро пожаловать в ИнтерПолярис!";
- note.textContent="Игра готова";
- setTimeout(()=>{loader.classList.add("ready");canvas.style.opacity="1";},450);
+ setProgress(100);
+ setTimeout(()=>{
+  loader.classList.add("ready");
+  canvas.style.opacity="1";
+ },300);
 }).catch(err=>{
- loader.classList.add("error");
- status.textContent="Не удалось загрузить игру";
- error.textContent="Обновите страницу. "+String(err).slice(0,180);
- console.error(err);
+ console.error("Interpolyaris game load failed:",err);
 });
 </script>
 </body>
