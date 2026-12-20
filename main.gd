@@ -89,7 +89,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.24"
+	version_label.text = "Техническая версия 0.25"
 	version_label.position = Vector2(1040,680)
 	version_label.visible = false
 	canvas.add_child(version_label)
@@ -569,8 +569,8 @@ func entrance_ground_height(p: Vector3) -> float:
 	if absf(p.x) <= 5.75 and p.z < -4.84 and p.z >= -7.85:
 		return 1.32
 	# Five broad side steps connect the forecourt to the integrated left terrace.
-	if p.x >= -9.95 and p.x <= -7.35 and p.z <= 0.625 and p.z >= -2.72:
-		var side_step := clampi(floori((0.625-p.z)/0.52),0,5)
+	if p.x >= -9.95 and p.x <= -7.35 and p.z <= 0.74 and p.z >= -2.72:
+		var side_step := clampi(floori((0.74-p.z)/0.58),0,5)
 		return 1.04*float(side_step+1)/6.0
 	# Terrace deck is flush with the top step and physically joined to the left facade.
 	if p.x >= -13.65 and p.x <= -7.05 and p.z >= -8.35 and p.z <= -2.72:
@@ -632,18 +632,18 @@ func build_entrance():
 	# Snow-covered forecourt remains at ground level.
 	box_mesh(Vector3(0,0.015,0),Vector3(34,0.05,32),Color("a9bddb"),world)
 	# Blue facade: one small window left of the doors, no side window bands.
-	box_mesh(Vector3(0,4.6,-8.6),Vector3(28,6.6,0.7),Color("183e79"),world)
-	box_mesh(Vector3(0,1.34,-8.22),Vector3(28,0.10,0.12),Color("aebdca"),world)
+	box_mesh(Vector3(-3.0,5.0,-8.6),Vector3(22,7.6,0.7),Color("183e79"),world)
+	box_mesh(Vector3(-3.0,1.34,-8.22),Vector3(22,0.10,0.12),Color("aebdca"),world)
 	# Tiled blue facade and warm architectural accents.
-	for ix in range(28):
-		for iy in range(6):
+	for ix in range(22):
+		for iy in range(7):
 			var tile_color := Color("244b86").lerp(Color("38649b"),float((ix*7+iy*3)%5)/8.0)
 			box_mesh(Vector3(-13.5+float(ix),2.0+float(iy),-8.20),Vector3(0.975,0.975,0.035),tile_color,world)
-	box_mesh(Vector3(0,7.94,-8.25),Vector3(28.2,0.23,0.85),Color("c6d9ed"),world)
+	box_mesh(Vector3(-3.0,8.86,-8.25),Vector3(22.2,0.23,0.85),Color("c6d9ed"),world)
 	# Slight sloping shoulders define the real upper building silhouette.
-	var left_roof_shoulder := box_mesh(Vector3(-13.8,7.55,-8.25),Vector3(1.0,0.75,0.82),Color("244b86"),world)
+	var left_roof_shoulder := box_mesh(Vector3(-13.8,8.35,-8.25),Vector3(1.0,0.75,0.82),Color("244b86"),world)
 	left_roof_shoulder.rotation.z=-0.42
-	var right_roof_shoulder := box_mesh(Vector3(13.8,7.55,-8.25),Vector3(1.0,0.75,0.82),Color("244b86"),world)
+	var right_roof_shoulder := box_mesh(Vector3(7.8,8.35,-8.25),Vector3(1.0,0.75,0.82),Color("244b86"),world)
 	right_roof_shoulder.rotation.z=0.42
 	# Single small window visible to the left of the entrance in the source photo.
 	box_mesh(Vector3(-4.45,3.05,-8.15),Vector3(1.95,1.45,0.16),Color("536f88"),world)
@@ -662,20 +662,20 @@ func build_entrance():
 	var emblem := Sprite3D.new()
 	emblem.texture = preload("res://interpolyaris_official_logo.jpg")
 	emblem.pixel_size = 0.016
-	emblem.position = Vector3(-6.0,8.85,-7.91)
+	emblem.position = Vector3(-8.0,9.72,-7.91)
 	world.add_child(emblem)
-	var roof_name := front_sign("ИНТЕРПОЛЯРИС",Vector3(1.7,8.83,-7.88),135,Color("ff4266"))
+	var roof_name := front_sign("ИНТЕРПОЛЯРИС",Vector3(-1.0,9.70,-7.88),135,Color("ff4266"))
 	roof_name.billboard=BaseMaterial3D.BILLBOARD_DISABLED
 	roof_name.no_depth_test=false
 	roof_name.shaded=false
 	# Red illuminated roof perimeter and curtain of golden holiday lights.
-	entry_glow_box(Vector3(0,7.88,-8.03),Vector3(28.0,0.075,0.07),Color("ff3658"))
-	for xx in [-13.95,13.95]:
-		entry_glow_box(Vector3(xx,5.7,-8.03),Vector3(0.075,4.35,0.07),Color("ff3658"))
-	for ix in range(65):
-		for iy in range(7):
-			var xx := -13.6+float(ix)*0.425
-			var yy := 7.65-float(iy)*0.28
+	entry_glow_box(Vector3(-3.0,8.78,-8.03),Vector3(22.0,0.075,0.07),Color("ff3658"))
+	for xx in [-13.95,7.95]:
+		entry_glow_box(Vector3(xx,6.0,-8.03),Vector3(0.075,5.55,0.07),Color("ff3658"))
+	for ix in range(52):
+		for iy in range(5):
+			var xx := -13.6+float(ix)*0.415
+			var yy := 8.55-float(iy)*0.34
 			entry_glow_box(Vector3(xx,yy,-8.12),Vector3(0.045,0.075,0.045),Color("ffc676") if (ix+iy)%3!=0 else Color("fff0bb"))
 	# Address plate at the left side of the entrance.
 	box_mesh(Vector3(-10.9,4.15,-7.95),Vector3(3.2,0.72,0.14),Color("b52c39"),world)
@@ -762,21 +762,22 @@ func build_entrance():
 	box_mesh(Vector3(-10.35,0.46,-2.80),Vector3(6.6,0.92,0.18),Color("104b82"),world)
 	box_mesh(Vector3(-13.55,0.46,-5.55),Vector3(0.18,0.92,5.55),Color("104b82"),world)
 	# The left overhang is the upper floor of the building, not a separate canopy.
-	box_mesh(Vector3(-10.35,6.32,-5.55),Vector3(6.85,3.18,5.65),Color("244b86"),world)
+	box_mesh(Vector3(-10.35,6.72,-5.55),Vector3(6.85,3.98,5.65),Color("244b86"),world)
 	for ix in range(7):
-		for iy in range(4):
-			box_mesh(Vector3(-13.25+float(ix)*0.96,5.0+float(iy)*0.80,-2.70),Vector3(0.94,0.78,0.06),Color("31578d"),world)
-	box_mesh(Vector3(-10.35,7.98,-5.55),Vector3(6.95,0.16,5.75),Color("c6d9ed"),world)
+		for iy in range(5):
+			box_mesh(Vector3(-13.25+float(ix)*0.96,5.0+float(iy)*0.76,-2.70),Vector3(0.94,0.74,0.06),Color("31578d"),world)
+	box_mesh(Vector3(-10.35,8.78,-5.55),Vector3(6.95,0.16,5.75),Color("c6d9ed"),world)
 	box_mesh(Vector3(-10.35,4.68,-5.55),Vector3(6.85,0.16,5.65),Color("173c76"),world)
 	for x in [-12.7,-10.3,-8.0]:
 		entry_glow_box(Vector3(x,4.54,-3.15),Vector3(0.70,0.08,0.45),Color("ffb55b"))
 	# Dedicated broad stairs in front of the terrace with an open entrance.
 	for k in range(6):
 		var top := 1.04*float(k+1)/6.0
-		var z := 0.35-float(k)*0.52
-		box_mesh(Vector3(-8.65,top/2.0,z),Vector3(2.6,top,0.55),Color("9baac0"),world)
-		box_mesh(Vector3(-8.65,top-0.018,z+0.25),Vector3(2.6,0.035,0.06),Color("d4e0ed"),world)
-	box_mesh(Vector3(-8.65,0.52,-2.47),Vector3(2.6,1.04,0.55),Color("9baac0"),world)
+		var z := 0.45-float(k)*0.58
+		box_mesh(Vector3(-8.65,top/2.0,z),Vector3(3.0,top,0.62),Color("899bb2"),world)
+		box_mesh(Vector3(-8.65,top-0.018,z+0.28),Vector3(3.0,0.045,0.07),Color("dce7f3"),world)
+		box_mesh(Vector3(-8.65,top-0.045,z-0.26),Vector3(3.0,0.06,0.06),Color("4b5c72"),world)
+	box_mesh(Vector3(-8.65,1.04,-2.72),Vector3(3.0,0.16,0.70),Color("899bb2"),world)
 	# Railing follows the terrace front and left edges, leaving the stair entrance completely open.
 	for x in [-13.15,-11.5,-10.1]:
 		box_mesh(Vector3(x,1.72,-2.82),Vector3(0.08,1.38,0.08),Color("8798a6"),world)
