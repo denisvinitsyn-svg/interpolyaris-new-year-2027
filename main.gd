@@ -89,7 +89,7 @@ func _ready():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 	)
 	version_label = Label.new()
-	version_label.text = "Техническая версия 0.22"
+	version_label.text = "Техническая версия 0.23"
 	version_label.position = Vector2(1040,680)
 	version_label.visible = false
 	canvas.add_child(version_label)
@@ -569,9 +569,9 @@ func entrance_ground_height(p: Vector3) -> float:
 	if absf(p.x) <= 5.75 and p.z < -4.84 and p.z >= -7.85:
 		return 1.32
 	# Five broad side steps connect the forecourt to the integrated left terrace.
-	if p.x >= -7.25 and p.x <= -5.75 and p.z <= 0.30 and p.z >= -2.72:
-		var side_step := clampi(ceili((0.30-p.z)/0.58)-1,0,4)
-		return 0.208*float(side_step+1)
+	if p.x >= -9.95 and p.x <= -7.35 and p.z <= 0.625 and p.z >= -2.72:
+		var side_step := clampi(floori((0.625-p.z)/0.52),0,5)
+		return 1.04*float(side_step+1)/6.0
 	# Terrace deck is flush with the top step and physically joined to the left facade.
 	if p.x >= -13.65 and p.x <= -7.05 and p.z >= -8.35 and p.z <= -2.72:
 		return 1.04
@@ -645,20 +645,33 @@ func build_entrance():
 	box_mesh(Vector3(-4.45,3.05,-8.04),Vector3(1.72,1.22,0.05),Color("e2bc84"),world)
 	box_mesh(Vector3(-4.45,3.05,-7.99),Vector3(0.07,1.22,0.04),Color("e2e8ee"),world)
 	box_mesh(Vector3(-4.45,3.05,-7.99),Vector3(1.72,0.07,0.04),Color("e2e8ee"),world)
-	# Double glass entrance, raised to meet the top landing.
-	for x in [-1.12,1.12]:
-		box_mesh(Vector3(x,2.67,-8.02),Vector3(2.05,2.70,0.18),Color("173b5b"),world)
-		box_mesh(Vector3(x,2.67,-7.90),Vector3(1.82,2.43,0.05),Color("c99e6e"),world)
-		box_mesh(Vector3(x+0.72,2.52,-7.82),Vector3(0.07,0.45,0.06),Color("f0e5d3"),world)
-	# Official logo and company name are mounted directly on the curved blue canopy fascia.
+	# Single continuous entrance door and roof-mounted company sign.
+	box_mesh(Vector3(0,2.78,-8.02),Vector3(3.65,2.92,0.22),Color("17283d"),world)
+	var glass := box_mesh(Vector3(0,2.78,-7.87),Vector3(3.38,2.65,0.09),Color("705b4d"),world)
+	var gm := glass.material_override as StandardMaterial3D
+	gm.metallic=0.25
+	gm.roughness=0.18
+	box_mesh(Vector3(1.34,2.55,-7.77),Vector3(0.08,0.62,0.12),Color("e4c9a1"),world)
+	for xx in [-1.25,1.25]:
+		box_mesh(Vector3(xx,3.56,-7.80),Vector3(0.12,0.95,0.025),Color("b49a7d"),world)
 	var emblem := Sprite3D.new()
 	emblem.texture = preload("res://interpolyaris_official_logo.jpg")
-	emblem.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	emblem.pixel_size = 0.010
-	emblem.position = Vector3(-3.65,5.60,0.92)
+	emblem.pixel_size = 0.016
+	emblem.position = Vector3(-6.0,8.85,-7.91)
 	world.add_child(emblem)
-	front_sign("ИНТЕРПОЛЯРИС",Vector3(1.7,5.80,0.94),72,Color("ffffff"))
-	front_sign("—  INTERPOLYARIS  —",Vector3(1.7,5.38,0.94),36,Color("ffffff"))
+	var roof_name := front_sign("ИНТЕРПОЛЯРИС",Vector3(1.7,8.83,-7.88),135,Color("ff4266"))
+	roof_name.billboard=BaseMaterial3D.BILLBOARD_DISABLED
+	roof_name.no_depth_test=false
+	roof_name.shaded=false
+	# Red illuminated roof perimeter and curtain of golden holiday lights.
+	entry_glow_box(Vector3(0,7.88,-8.03),Vector3(28.0,0.075,0.07),Color("ff3658"))
+	for xx in [-13.95,13.95]:
+		entry_glow_box(Vector3(xx,5.7,-8.03),Vector3(0.075,4.35,0.07),Color("ff3658"))
+	for ix in range(65):
+		for iy in range(7):
+			var xx := -13.6+float(ix)*0.425
+			var yy := 7.65-float(iy)*0.28
+			entry_glow_box(Vector3(xx,yy,-8.12),Vector3(0.045,0.075,0.045),Color("ffc676") if (ix+iy)%3!=0 else Color("fff0bb"))
 	# Address plate at the left side of the entrance.
 	box_mesh(Vector3(-10.9,4.15,-7.95),Vector3(3.2,0.72,0.14),Color("b52c39"),world)
 	front_sign("ПЕРВОМАЙСКАЯ 2",Vector3(-10.9,4.15,-7.82),20,Color("ffffff"))
@@ -735,26 +748,30 @@ func build_entrance():
 	# Blue front fascia and side return are visible supports, not an isolated floating slab.
 	box_mesh(Vector3(-10.35,0.46,-2.80),Vector3(6.6,0.92,0.18),Color("104b82"),world)
 	box_mesh(Vector3(-13.55,0.46,-5.55),Vector3(0.18,0.92,5.55),Color("104b82"),world)
-	# A compact snow-covered side awning extends from the facade over the seating area.
-	box_mesh(Vector3(-10.35,4.55,-5.55),Vector3(6.85,0.18,5.65),Color("174b7a"),world)
+	# The left overhang is the upper floor of the building, not a separate canopy.
+	box_mesh(Vector3(-10.35,6.32,-5.55),Vector3(6.85,3.18,5.65),Color("244b86"),world)
+	for ix in range(7):
+		for iy in range(4):
+			box_mesh(Vector3(-13.25+float(ix)*0.96,5.0+float(iy)*0.80,-2.70),Vector3(0.94,0.78,0.06),Color("31578d"),world)
+	box_mesh(Vector3(-10.35,7.98,-5.55),Vector3(6.95,0.16,5.75),Color("c6d9ed"),world)
+	box_mesh(Vector3(-10.35,4.68,-5.55),Vector3(6.85,0.16,5.65),Color("173c76"),world)
 	for x in [-12.7,-10.3,-8.0]:
-		entry_glow_box(Vector3(x,4.40,-4.5),Vector3(0.70,0.08,0.45),Color("ffb55b"))
-	box_mesh(Vector3(-10.35,4.68,-5.55),Vector3(6.95,0.16,5.72),Color("dce8f3"),world)
-	for x in [-13.35,-7.35]:
-		box_mesh(Vector3(x,2.72,-2.85),Vector3(0.16,3.65,0.16),Color("71899a"),world)
-	# Five wide, clearly visible steps rise from the forecourt to the open right-front corner.
-	for i in range(5):
-		var top := 0.208*float(i+1)
-		var z := 0.0-float(i)*0.58
-		box_mesh(Vector3(-6.50,top-0.104,z),Vector3(1.48,0.208,0.72),Color("b9c4cf"),world)
-		box_mesh(Vector3(-6.50,top-0.018,z+0.32),Vector3(1.48,0.035,0.06),Color("465767"),world)
+		entry_glow_box(Vector3(x,4.54,-3.15),Vector3(0.70,0.08,0.45),Color("ffb55b"))
+	# Dedicated broad stairs in front of the terrace with an open entrance.
+	for k in range(6):
+		var top := 1.04*float(k+1)/6.0
+		var z := 0.35-float(k)*0.52
+		box_mesh(Vector3(-8.65,top/2.0,z),Vector3(2.6,top,0.55),Color("9baac0"),world)
+		box_mesh(Vector3(-8.65,top-0.018,z+0.25),Vector3(2.6,0.035,0.06),Color("d4e0ed"),world)
+	box_mesh(Vector3(-8.65,0.52,-2.47),Vector3(2.6,1.04,0.55),Color("9baac0"),world)
 	# Railing follows the terrace front and left edges, leaving the stair entrance completely open.
-	for x in [-13.15,-11.5,-9.8,-8.1]:
+	for x in [-13.15,-11.5,-10.1]:
 		box_mesh(Vector3(x,1.72,-2.82),Vector3(0.08,1.38,0.08),Color("8798a6"),world)
 	for z in [-7.8,-6.1,-4.4,-2.95]:
 		box_mesh(Vector3(-13.50,1.72,z),Vector3(0.08,1.38,0.08),Color("8798a6"),world)
 	box_mesh(Vector3(-13.50,2.40,-5.4),Vector3(0.08,0.08,4.9),Color("8798a6"),world)
-	box_mesh(Vector3(-10.6,2.40,-2.82),Vector3(5.2,0.08,0.08),Color("8798a6"),world)
+	box_mesh(Vector3(-11.8,2.40,-2.82),Vector3(3.4,0.08,0.08),Color("8798a6"),world)
+	obstacles.append(Rect2(Vector2(-13.7,-3.0),Vector2(3.55,0.35)))
 	# Gold numerals attached directly to the parapet face.
 	front_sign("2027",Vector3(-10.35,0.52,-2.64),116,Color("ffd48c"))
 	# Three flagpoles above the left wing; reuse the approved official emblem.
@@ -795,16 +812,18 @@ func build_entrance():
 			var ang := float(k)*TAU/8.0
 			box_mesh(Vector3(x+cos(ang)*0.35,0.52,2.0+sin(ang)*0.35),Vector3(0.055,0.92,0.055),Color("d45b59"),world)
 		furniture_block(Vector3(x,0,2.0),Vector3(0.68,1.04,0.68))
-	# Parked cars at the left and right edges, facing the player.
-	add_entry_car(Vector3(-13.0,0,7.2),Color("e5e9ed"))
-	add_entry_car(Vector3(13.0,0,7.2),Color("dfe4ea"))
+	# Six cars in two parking rows, with space to move behind each vehicle.
+	for side in [-1.0,1.0]:
+		for k in range(3):
+			var car_p := Vector3(float(side)*12.25,0,4.3+float(k)*3.5)
+			var paint: Color = [Color("c5ccd7"),Color("963844"),Color("36465b")][(k+(1 if side>0 else 0))%3]
+			add_entry_car(car_p,paint)
+			furniture_block(car_p,Vector3(4.0,1.9,2.25))
 	# Clear central walking area, snowy pavement and distant fir silhouettes.
 	for ix in range(-4,5):
 		for iz in range(4,15):
 			var pavement := Color("7186a4").lerp(Color("a9bddb"),float(abs(ix*13+iz*7)%7)/10.0)
 			box_mesh(Vector3(float(ix)*1.12,0.049,float(iz)*0.92),Vector3(1.09,0.035,0.89),pavement,world)
-	for xx in [-13.0,13.0]:
-		furniture_block(Vector3(xx,0,7.2),Vector3(4.0,1.9,2.25))
 	obstacles.append(Rect2(Vector2(-15.5,-14.0),Vector2(31.0,6.0)))
 	for x in [-5.95,5.95]:
 		obstacles.append(Rect2(Vector2(x-0.18,-4.8),Vector2(0.36,7.6)))
